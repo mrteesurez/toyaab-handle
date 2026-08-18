@@ -1,0 +1,27 @@
+<?php /** Shared page head + site header. Expects $title and $description. */ ?>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= e($title) ?></title>
+    <meta name="description" content="<?= e($description) ?>">
+    <meta property="og:title" content="<?= e($title) ?>">
+    <meta property="og:description" content="<?= e($description) ?>">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="/assets/images/favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="/assets/css/main.css">
+</head>
+<body>
+<header class="site-header">
+    <a class="brand" href="/">
+        <span class="brand-mark">@</span>
+        <span class="brand-name">Toyaab <strong>Handle</strong></span>
+    </a>
+    <nav class="site-nav">
+        <a href="/login">Sign in</a>
+        <a class="btn btn-primary" href="/register">Claim your handle</a>
+    </nav>
+</header>
+<main class="site-main">

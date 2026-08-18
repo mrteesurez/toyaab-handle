@@ -1,0 +1,16 @@
+# Root .htaccess for shared/cPanel hosting where the domain document root
+# points at the project root instead of /public.
+# It forwards every request into public/ while keeping URLs clean.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Never expose application folders directly.
+    RewriteRule ^(config|includes|controllers|models|services|views|database|storage)(/|$) - [F,L]
+
+    # Already inside /public? leave it alone.
+    RewriteCond %{REQUEST_URI} ^/public/ [OR]
+    RewriteCond %{REQUEST_URI} ^/\.well-known/
+    RewriteRule ^ - [L]
+
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

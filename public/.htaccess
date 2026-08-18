@@ -1,0 +1,20 @@
+# Front-controller rewrite for Toyaab Handle.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Serve existing files (css, js, images) directly.
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Everything else goes through index.php
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# Hide sensitive files if the docroot is ever misconfigured.
+<FilesMatch "^\.(env|git)">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes

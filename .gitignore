@@ -1,0 +1,16 @@
+# Environment / secrets
+.env
+config/local.php
+
+# Runtime data
+storage/logs/*
+!storage/logs/.gitkeep
+!storage/logs/.htaccess
+storage/uploads/*
+!storage/uploads/.gitkeep
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

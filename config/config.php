@@ -1,0 +1,84 @@
+<?php
+/**
+ * Toyaab Handle - configuration loader.
+ *
+ * Reads settings from the environment (a .env file in the project root, or real
+ * server environment variables set through cPanel). No secret is ever hardcoded.
+ */
+
+declare(strict_types=1);
+
+/** Very small .env reader: KEY=VALUE per line, # starts a comment. */
+function th_load_env(string $file): void
+{
+    if (!is_readable($file)) {
+        return;
+    }
+
+    foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+            continue;
+        }
+
+        [$key, $value] = explode('=', $line, 2);
+        $key = trim($key);
+        $value = trim($value);
+
+        // Strip inline comments and surrounding quotes.
+        if (!str_starts_with($value, '"') && !str_starts_with($value, "'") && str_contains($value, ' #')) {
+            $value = trim(substr($value, 0, strpos($value, ' #')));
+        }
+        $value = trim($value, "\"'");
+
+        if (getenv($key) === false) {
+            putenv("$key=$value");
+        }
+    }
+}
+
+/** Read a config value from the environment with a fallback. */
+function th_env(string $key, mixed $default = null): mixed
+{
+    $value = getenv($key);
+    if ($value === false || $value === '') {
+        return $default;
+    }
+
+    return match (strtolower($value)) {
+        'true'  => true,
+        'false' => false,
+        'null'  => null,
+        default => $value,
+    };
+}
+
+th_load_env(TH_ROOT . '/.env');
+
+return [
+    'app' => [
+        'name'       => (string) th_env('APP_NAME', 'Toyaab Handle'),
+        'env'        => (string) th_env('APP_ENV', 'production'),
+        'debug'      => (bool) th_env('APP_DEBUG', false),
+        'url'        => rtrim((string) th_env('APP_URL', 'http://localhost:8000'), '/'),
+        'handle_url' => rtrim((string) th_env('APP_BASE_HANDLE_URL', 'https://handle.toyaab.com'), '/'),
+    ],
+    'db' => [
+        'host'    => (string) th_env('DB_HOST', '127.0.0.1'),
+        'port'    => (int) th_env('DB_PORT', 3306),
+        'name'    => (string) th_env('DB_NAME', 'toyaab_handle'),
+        'user'    => (string) th_env('DB_USER', 'root'),
+        'pass'    => (string) th_env('DB_PASS', ''),
+        'charset' => (string) th_env('DB_CHARSET', 'utf8mb4'),
+    ],
+    'paths' => [
+        'storage' => TH_ROOT . '/storage',
+        'uploads' => TH_ROOT . '/storage/uploads',
+        'logs'    => TH_ROOT . '/storage/logs',
+        'views'   => TH_ROOT . '/views',
+    ],
+    'session' => [
+        'name'     => 'toyaab_handle_session',
+        'lifetime' => 60 * 60 * 8, // 8 hours
+    ],
+];

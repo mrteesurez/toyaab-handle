@@ -1,0 +1,128 @@
+/* Toyaab Handle - global stylesheet.
+   Design tokens live in :root so every page stays consistent. */
+
+:root {
+    --ink: #0d1117;
+    --ink-soft: #4a5568;
+    --surface: #ffffff;
+    --surface-alt: #f5f7fb;
+    --line: #e3e8f0;
+    --brand: #0f6f5c;
+    --brand-strong: #0b5346;
+    --brand-soft: #e6f4f0;
+    --radius: 14px;
+    --shadow: 0 10px 30px rgba(13, 17, 23, .07);
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: var(--font);
+    color: var(--ink);
+    background: var(--surface);
+    line-height: 1.65;
+}
+
+a { color: var(--brand-strong); }
+
+code {
+    background: var(--brand-soft);
+    padding: .1rem .35rem;
+    border-radius: 6px;
+    font-size: .95em;
+}
+
+.muted { color: var(--ink-soft); }
+.center { text-align: center; }
+
+/* ---------------------------------------------------------------- header - */
+.site-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem clamp(1rem, 5vw, 4rem);
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: var(--ink); }
+
+.brand-mark {
+    display: grid;
+    place-items: center;
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: var(--brand);
+    color: #fff;
+    font-weight: 700;
+}
+
+.brand-name { font-size: 1.05rem; letter-spacing: .2px; }
+.site-nav { display: flex; align-items: center; gap: 1rem; }
+.site-nav a { text-decoration: none; font-weight: 600; }
+
+/* ------------------------------------------------------------------ main - */
+.site-main { max-width: 68rem; margin: 0 auto; padding: clamp(2rem, 6vw, 4.5rem) clamp(1rem, 5vw, 2rem); }
+
+.hero { max-width: 44rem; }
+.eyebrow { text-transform: uppercase; letter-spacing: .18em; font-size: .75rem; color: var(--brand); font-weight: 700; margin: 0 0 .6rem; }
+.hero h1 { font-size: clamp(2rem, 5.2vw, 3.1rem); line-height: 1.15; margin: 0 0 1rem; }
+.lead { font-size: 1.1rem; color: var(--ink-soft); }
+
+.claim-form {
+    display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem;
+    margin-top: 2rem;
+    background: var(--surface-alt);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: .6rem;
+}
+.claim-prefix { display: grid; place-items: center; padding: 0 .6rem; color: var(--ink-soft); font-size: .95rem; }
+.claim-form input {
+    flex: 1 1 12rem; min-width: 0;
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: .7rem .8rem; font: inherit; background: #fff;
+}
+.claim-form input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.claim-hint { font-size: .875rem; color: var(--ink-soft); margin-top: .6rem; }
+.claim-hint.error { color: #b42318; }
+
+.btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: .7rem 1.1rem; font: inherit; font-weight: 600;
+    background: #fff; color: var(--ink); text-decoration: none; cursor: pointer;
+}
+.btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn-primary:hover { background: var(--brand-strong); }
+.btn[disabled] { opacity: .55; cursor: not-allowed; }
+
+/* ----------------------------------------------------------------- cards - */
+.cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin-top: 3.5rem; }
+.card { background: var(--surface-alt); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.4rem; }
+.card h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.card p { margin: 0; color: var(--ink-soft); font-size: .95rem; }
+
+/* ---------------------------------------------------- panels and profile - */
+.panel { max-width: 26rem; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 2rem; box-shadow: var(--shadow); }
+.form { display: grid; gap: .35rem; margin: 1.4rem 0; }
+.form label { font-weight: 600; font-size: .9rem; margin-top: .6rem; }
+.form input { border: 1px solid var(--line); border-radius: 10px; padding: .7rem .8rem; font: inherit; }
+.form button { margin-top: 1.2rem; }
+
+.profile { text-align: center; max-width: 32rem; margin: 0 auto; }
+.avatar {
+    width: 88px; height: 88px; margin: 0 auto 1rem;
+    display: grid; place-items: center;
+    border-radius: 50%; background: var(--brand-soft); color: var(--brand-strong);
+    font-size: 2.2rem; font-weight: 700;
+}
+.profile h1 { margin: 0 0 .5rem; }
+.handle-url { font-size: .9rem; color: var(--ink-soft); word-break: break-all; }
+
+/* ---------------------------------------------------------------- footer - */
+.site-footer { border-top: 1px solid var(--line); padding: 2rem clamp(1rem, 5vw, 4rem); font-size: .9rem; color: var(--ink-soft); }
+.site-footer p { margin: .2rem 0; }
