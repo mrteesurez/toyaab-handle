@@ -92,7 +92,7 @@ Connection layer (`th_db()`, `th_query()`, `th_fetch()`, `th_fetch_all()`) is re
   2. The database connection is lazy and `th_db_available()` catches failures,
      so Phase 1 runs cleanly without MySQL.
 - **Commit:** `Phase 1: project foundation, architecture and setup` (see the
-  GitHub Commits section for the hash).
+  GitHub Commits section), hash `fe6859957394252c485bd1e1bde77c946209246a`.
 - **Current status:** complete and pushed to GitHub `main`.
 - **Next recommended phase:** Phase 2 - Database and authentication.
 
@@ -177,4 +177,4 @@ Initial Phase 1 foundation committed to the repository.
 
 | Date | Commit | Message |
 | --- | --- | --- |
-| 2026-08-18 | `see repository history` | Phase 1: project foundation, architecture and setup |
+| 2026-08-18 | `fe68599` | Phase 1: project foundation, architecture and setup |
