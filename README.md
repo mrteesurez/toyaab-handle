@@ -36,7 +36,7 @@ A handle such as `@toheeb` represents a person:
 | Area | Status |
 | --- | --- |
 | Foundation, architecture, routing, config, security helpers | Phase 1 - done |
-| Database and authentication | Phase 2 - planned |
+| Database and authentication | Phase 2 - done |
 | Handle claiming and username system | Phase 3 - planned |
 | Profile creation and editing | Phase 4 - planned |
 | Public profile pages | Phase 5 - planned |
@@ -122,18 +122,38 @@ php -S localhost:8000 -t public
 Open <http://localhost:8000>. Useful routes:
 
 - `/` homepage
-- `/login`, `/register` placeholders
-- `/@yourname` public handle placeholder
+- `/register`, `/login`, `/logout` real authentication
+- `/forgot-password`, `/reset-password` password recovery
+- `/verify-email` email verification
+- `/dashboard` authenticated area (redirects to `/login` when signed out)
+- `/@yourname` public handle placeholder (real data in Phase 5)
 - `/health` JSON health check (PHP version + database reachability)
 
 ## Database setup
 
-Phase 1 does not require a database - the app runs without one and `/health`
-simply reports `database: unavailable`. From Phase 2:
+Phase 2 requires MySQL. The fastest path on cPanel:
 
-1. Create a database and user (cPanel > MySQL Databases).
-2. Import `database/schema.sql`, then any files in `database/migrations/`.
+1. Create a database and user (cPanel > MySQL Databases) and grant all privileges.
+2. Open phpMyAdmin > your database > **Import** and upload
+   `public/downloads/toyaab_handle.sql`. That single file creates every table
+   and is also downloadable from the running site at `/downloads/toyaab_handle.sql`.
 3. Fill the `DB_*` values in `.env`.
+
+Working locally you can instead run `database/schema.sql` followed by the files
+in `database/migrations/` (currently `001_create_core_schema.sql`).
+
+### Tables
+
+| Table | Purpose |
+| --- | --- |
+| `users` | account, unique email, unique lowercase handle, password hash, status |
+| `profiles` | display name, bio, avatar, location, professional info (1:1 with user) |
+| `profile_links` | ordered custom/social links per profile |
+| `user_badges` | verification and other badges |
+| `email_verification_tokens` | hashed, single-use, expiring verification tokens |
+| `password_reset_tokens` | hashed, single-use, expiring reset tokens |
+| `remember_tokens` | hashed "remember me" selectors |
+| `login_attempts` | failed login records used for rate limiting/lockout |
 
 ## Configuration and environment variables
 
@@ -193,9 +213,10 @@ verify the push.
 
 ## Current project status
 
-**Phase 1 complete** - foundation, architecture, configuration, routing, error
-handling, security helpers, layout, homepage, auth placeholders and the
-`/@username` route placeholder.
+**Phase 2 complete** - relational database schema (with a ready-to-import SQL
+file), registration, login/logout, remember me, email verification, password
+reset, login rate limiting, CSRF-protected forms, flash messaging and an
+authenticated dashboard shell.
 
 ## How to continue development
 

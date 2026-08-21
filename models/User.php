@@ -1,0 +1,102 @@
+<?php
+/**
+ * User data access. Every query uses bound parameters.
+ */
+
+declare(strict_types=1);
+
+function user_find(int $id): ?array
+{
+    return th_fetch('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL', [$id]);
+}
+
+function user_find_by_email(string $email): ?array
+{
+    return th_fetch('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', [strtolower(trim($email))]);
+}
+
+function user_find_by_username(string $username): ?array
+{
+    return th_fetch('SELECT * FROM users WHERE username = ? AND deleted_at IS NULL', [strtolower(trim($username))]);
+}
+
+/** Login accepts either an email address or a handle. */
+function user_find_by_identifier(string $identifier): ?array
+{
+    $identifier = strtolower(trim(ltrim($identifier, '@')));
+
+    return str_contains($identifier, '@')
+        ? user_find_by_email($identifier)
+        : user_find_by_username($identifier);
+}
+
+function user_email_exists(string $email): bool
+{
+    return th_fetch('SELECT id FROM users WHERE email = ?', [strtolower(trim($email))]) !== null;
+}
+
+function user_username_exists(string $username): bool
+{
+    return th_fetch('SELECT id FROM users WHERE username = ?', [strtolower(trim($username))]) !== null;
+}
+
+/**
+ * Create the account and its empty public profile in one transaction.
+ * $password is hashed here - plaintext never reaches the database.
+ */
+function user_create(string $name, string $email, string $username, string $password, string $status): int
+{
+    $pdo = th_db();
+    $pdo->beginTransaction();
+
+    try {
+        th_query(
+            'INSERT INTO users (name, email, username, username_display, password_hash, status, terms_accepted_at)
+             VALUES (?, ?, ?, ?, ?, ?, NOW())',
+            [
+                $name,
+                strtolower(trim($email)),
+                strtolower(trim($username)),
+                trim($username),
+                th_hash_password($password),
+                $status,
+            ]
+        );
+
+        $userId = (int) $pdo->lastInsertId();
+        th_query('INSERT INTO profiles (user_id, display_name) VALUES (?, ?)', [$userId, $name]);
+
+        $pdo->commit();
+
+        return $userId;
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function user_mark_email_verified(int $userId): void
+{
+    th_query(
+        "UPDATE users
+            SET email_verified_at = NOW(),
+                status = CASE WHEN status = 'pending' THEN 'active' ELSE status END
+          WHERE id = ?",
+        [$userId]
+    );
+}
+
+function user_update_password(int $userId, string $password): void
+{
+    th_query('UPDATE users SET password_hash = ? WHERE id = ?', [th_hash_password($password), $userId]);
+}
+
+function user_touch_login(int $userId): void
+{
+    th_query('UPDATE users SET last_login_at = NOW(), last_login_ip = ? WHERE id = ?', [th_ip_binary(), $userId]);
+}
+
+function user_soft_delete(int $userId): void
+{
+    th_query("UPDATE users SET deleted_at = NOW(), status = 'deactivated' WHERE id = ?", [$userId]);
+}

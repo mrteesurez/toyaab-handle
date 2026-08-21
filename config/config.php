@@ -81,4 +81,26 @@ return [
         'name'     => 'toyaab_handle_session',
         'lifetime' => 60 * 60 * 8, // 8 hours
     ],
+    'auth' => [
+        // Accounts stay "pending" until the emailed link is opened.
+        'require_email_verification' => (bool) th_env('AUTH_REQUIRE_EMAIL_VERIFICATION', true),
+        'verification_ttl_minutes'   => (int) th_env('AUTH_VERIFICATION_TTL_MINUTES', 1440), // 24h
+        'reset_ttl_minutes'          => (int) th_env('AUTH_RESET_TTL_MINUTES', 60),
+        'max_login_attempts'         => (int) th_env('AUTH_MAX_LOGIN_ATTEMPTS', 5),
+        'lockout_minutes'            => (int) th_env('AUTH_LOCKOUT_MINUTES', 15),
+        'remember_days'              => (int) th_env('AUTH_REMEMBER_DAYS', 30),
+        'remember_cookie'            => (string) th_env('AUTH_REMEMBER_COOKIE', 'th_remember'),
+    ],
+    'mail' => [
+        'driver'       => (string) th_env('MAIL_DRIVER', 'log'), // log | mail | smtp
+        'from_address' => (string) th_env('MAIL_FROM_ADDRESS', 'no-reply@toyaab.com'),
+        'from_name'    => (string) th_env('MAIL_FROM_NAME', 'Toyaab Handle'),
+        'smtp' => [
+            'host'       => (string) th_env('SMTP_HOST', ''),
+            'port'       => (int) th_env('SMTP_PORT', 587),
+            'username'   => (string) th_env('SMTP_USERNAME', ''),
+            'password'   => (string) th_env('SMTP_PASSWORD', ''),
+            'encryption' => (string) th_env('SMTP_ENCRYPTION', 'tls'),
+        ],
+    ],
 ];

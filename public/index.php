@@ -11,8 +11,10 @@ declare(strict_types=1);
 define('TH_ROOT', dirname(__DIR__));
 
 require_once TH_ROOT . '/includes/bootstrap.php';
+require_once TH_ROOT . '/includes/auth.php';
 require_once TH_ROOT . '/controllers/HomeController.php';
 require_once TH_ROOT . '/controllers/AuthController.php';
+require_once TH_ROOT . '/controllers/DashboardController.php';
 require_once TH_ROOT . '/controllers/ProfileController.php';
 
 th_security_headers();
@@ -21,11 +23,25 @@ th_security_headers();
 th_get('/', 'home_index');
 th_get('/health', 'home_health');
 
-// Authentication placeholders (implemented in Phase 2).
-th_get('/login', 'auth_login_page');
+// Authentication (Phase 2).
 th_get('/register', 'auth_register_page');
+th_post('/register', 'auth_register_submit');
+th_get('/login', 'auth_login_page');
+th_post('/login', 'auth_login_submit');
+th_post('/logout', 'auth_logout_submit');
 
-// Public handle: /@username  (implemented in Phase 5).
+th_get('/forgot-password', 'auth_forgot_page');
+th_post('/forgot-password', 'auth_forgot_submit');
+th_get('/reset-password', 'auth_reset_page');
+th_post('/reset-password', 'auth_reset_submit');
+
+th_get('/verify-email', 'auth_verify_page');
+th_post('/verify-email/resend', 'auth_verify_resend');
+
+// Authenticated area.
+th_get('/dashboard', 'dashboard_index');
+
+// Public handle: /@username  (real data in Phase 5).
 th_get('/@([A-Za-z0-9_]{3,30})', 'profile_show');
 
 th_dispatch();

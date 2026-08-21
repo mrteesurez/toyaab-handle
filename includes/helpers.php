@@ -60,3 +60,144 @@ function th_request_path(): string
 
     return '/' . trim(rawurldecode($path), '/');
 }
+
+// ------------------------------------------------------------- request ------
+
+/** Client IP as a packed binary string for VARBINARY(16) columns (null-safe). */
+function th_ip_binary(): ?string
+{
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    if ($ip === '') {
+        return null;
+    }
+
+    $packed = @inet_pton($ip);
+
+    return $packed === false ? null : $packed;
+}
+
+/** Human readable client IP, or null. */
+function th_ip(): ?string
+{
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+
+    return $ip === '' ? null : $ip;
+}
+
+/** Set an application cookie with safe defaults (HttpOnly, SameSite=Lax). */
+function th_set_cookie(string $name, string $value, int $expires): void
+{
+    if (headers_sent()) {
+        return;
+    }
+
+    setcookie($name, $value, [
+        'expires'  => $expires,
+        'path'     => '/',
+        'domain'   => '',
+        'secure'   => th_is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+
+    if ($expires < time()) {
+        unset($_COOKIE[$name]);
+    } else {
+        $_COOKIE[$name] = $value;
+    }
+}
+
+function th_is_https(): bool
+{
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+        || str_starts_with((string) th_config('app.url'), 'https://');
+}
+
+// --------------------------------------------------------------- flash ------
+
+/**
+ * One-shot session messages.
+ *   th_flash('error', 'Something went wrong');   // write
+ *   th_flash('error');                           // read once, then forget
+ */
+function th_flash(string $key, ?string $message = null): ?string
+{
+    if ($message !== null) {
+        $_SESSION['_flash'][$key] = $message;
+
+        return null;
+    }
+
+    $value = $_SESSION['_flash'][$key] ?? null;
+    unset($_SESSION['_flash'][$key]);
+
+    return $value;
+}
+
+function th_has_flash(): bool
+{
+    return !empty($_SESSION['_flash']);
+}
+
+/** Keep submitted form values across a redirect (never passwords). */
+function th_flash_input(array $input, array $except = ['password', 'password_confirmation']): void
+{
+    foreach ($except as $key) {
+        unset($input[$key]);
+    }
+    $_SESSION['_old'] = $input;
+}
+
+function th_old(string $key, string $default = ''): string
+{
+    return (string) ($_SESSION['_old'][$key] ?? $default);
+}
+
+function th_flash_errors(array $errors): void
+{
+    $_SESSION['_errors'] = $errors;
+}
+
+/** Read the validation errors for the current request, then clear them. */
+function th_errors(): array
+{
+    static $errors = null;
+    if ($errors === null) {
+        $errors = $_SESSION['_errors'] ?? [];
+        unset($_SESSION['_errors'], $_SESSION['_old_consumed']);
+    }
+
+    return $errors;
+}
+
+function th_error(string $field): ?string
+{
+    $errors = th_errors();
+
+    return $errors[$field] ?? null;
+}
+
+/** Clear old input once the page that needed it has rendered. */
+function th_clear_old(): void
+{
+    unset($_SESSION['_old']);
+}
+
+// ------------------------------------------------------------ database ------
+
+/** True when database credentials exist AND the server is reachable. */
+function th_db_configured(): bool
+{
+    static $configured = null;
+    if ($configured !== null) {
+        return $configured;
+    }
+
+    $db = th_config('db', []);
+    if (empty($db['name']) || empty($db['user'])) {
+        return $configured = false;
+    }
+
+    return $configured = th_db_available();
+}

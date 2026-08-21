@@ -14,8 +14,10 @@ Toyaab Account.
 ## Current Status
 
 - **Phase 1 (Foundation, architecture and project setup): COMPLETE**
-- Application runs with no PHP errors and without a database configured.
-- Awaiting instruction to begin Phase 2.
+- **Phase 2 (Database architecture and authentication system): COMPLETE**
+- Application runs with no PHP errors; auth pages render without a database and
+  operate fully once `.env` DB credentials are set.
+- Awaiting instruction to begin Phase 3 (handle claiming and username system).
 
 ## Technology Stack
 
@@ -42,8 +44,9 @@ database/      schema.sql + migrations/
 
 ## Database
 
-No tables yet. `database/schema.sql` is a placeholder documenting the agreed
-conventions: InnoDB, utf8mb4_unicode_ci, `BIGINT UNSIGNED` auto-increment keys,
+Core schema created in Phase 2 (`users`, `profiles`, `profile_links`,
+`user_badges`, `email_verification_tokens`, `password_reset_tokens`,
+`remember_tokens`, `login_attempts`). Conventions: InnoDB, utf8mb4_unicode_ci, `BIGINT UNSIGNED` auto-increment keys,
 `created_at`/`updated_at` on every table, lowercase usernames with a UNIQUE index.
 Connection layer (`th_db()`, `th_query()`, `th_fetch()`, `th_fetch_all()`) is ready.
 
@@ -96,19 +99,75 @@ Connection layer (`th_db()`, `th_query()`, `th_fetch()`, `th_fetch_all()`) is re
 - **Current status:** complete and pushed to GitHub `main`.
 - **Next recommended phase:** Phase 2 - Database and authentication.
 
+### Phase 2 - Database Architecture and Authentication System
+
+- **Date:** 2026-08-21
+- **What was implemented**
+  - *2.1 Database:* `users`, `profiles`, `profile_links`, `user_badges`,
+    `email_verification_tokens`, `password_reset_tokens`, `remember_tokens`,
+    `login_attempts`. InnoDB, utf8mb4_unicode_ci, `BIGINT UNSIGNED` keys,
+    foreign keys with `ON DELETE CASCADE`, `created_at`/`updated_at` everywhere,
+    UNIQUE index on lowercase `handle` and on `email`.
+  - `database/schema.sql`, `database/migrations/001_create_core_schema.sql` and
+    a single-file import `public/downloads/toyaab_handle.sql` for phpMyAdmin.
+  - *2.2 Authentication:* `models/User.php`, `models/Token.php`,
+    `models/LoginAttempt.php`; `services/AuthService.php` (registration with
+    handle reservation, login with lockout, verification, password reset) and
+    `services/MailService.php` (log / mail / smtp drivers).
+  - `includes/auth.php`: session identity, remember-me cookie restore,
+    `th_require_auth()` / `th_require_guest()` guards.
+  - `includes/helpers.php`: `th_ip_binary()`, `th_set_cookie()`, `th_flash()`,
+    `th_flash_input()`, `th_old()`, `th_db_configured()`.
+  - `config/config.php` + `.env.example`: `auth` and `mail` sections.
+  - `controllers/AuthController.php` (register, login, logout, forgot, reset,
+    verify, resend) and `controllers/DashboardController.php`.
+  - Views: `auth/register.php`, `auth/login.php`, `auth/forgot-password.php`,
+    `auth/reset-password.php`, `auth/verify-email.php`, `dashboard/index.php`,
+    `partials/flash.php`, plus dynamic navigation in `layouts/header.php`.
+  - CSS for the new components: `panel-narrow`, `alert`, `field-error`, `hint`,
+    `input-prefix`, `checkbox`, `detail-grid`, `nav-form`.
+  - Routes registered in `public/index.php` for every auth path plus
+    `/dashboard`.
+- **Database changes:** full core schema created (see above); importable SQL
+  file added under `public/downloads/`.
+- **API changes:** none (public API still Phase 8).
+- **Security changes:** password hashing with `password_hash()`, CSRF enforced
+  on every POST form, hashed single-use expiring tokens, login rate limiting and
+  temporary lockout by email + IP, session id rotation on login, HttpOnly
+  remember-me cookie with hashed selector, neutral messages on forgot-password
+  to avoid account enumeration, escaping on all output.
+- **Testing performed:** `php -l` on every PHP file (PHP 8.4.19, all clean) and
+  a built-in-server smoke test: `/` 200, `/health` 200, `/login` 200,
+  `/register` 200, `/forgot-password` 200, `/reset-password` 200,
+  `/verify-email` 200, `/dashboard` 302 -> `/login`, `/@toheeb` 200,
+  unknown path 404, `POST /login` 302 with a flash error. No notices, warnings
+  or fatals in the server log.
+- **Problems discovered:** the auth code referenced helpers and config keys that
+  did not exist yet (`th_ip_binary()`, `th_set_cookie()`, `th_flash()`,
+  `th_db_configured()`, the `auth`/`mail` config blocks), and the new views used
+  CSS classes with no styles.
+- **Problems fixed:** all helpers and config sections added, stylesheet extended,
+  routes registered, then re-linted and re-smoke-tested.
+- **Current status:** complete and pushed to GitHub `main`.
+- **Next recommended phase:** Phase 3 - handle claiming and username system.
+
 ## Current Phase
 
-None in progress. Waiting for explicit instruction to start Phase 2.
+None in progress. Waiting for explicit instruction to start Phase 3.
 
 ## Latest Changes
 
-Initial Phase 1 foundation committed to the repository.
+Phase 2 delivered: relational schema plus a full authentication system
+(registration, login, logout, remember me, email verification, password reset,
+rate limiting) and a dashboard shell.
 
 ## Bug Fixes
 
 - Phase 1: fixed bootstrap load order (`helpers.php` before config).
 - Phase 1: prevented a fatal error on pages when MySQL is not configured by
   making the PDO connection lazy and wrapping the health check in try/catch.
+- Phase 2: added the missing helper functions and config keys the auth layer
+  depended on; added the missing CSS for the new auth components.
 
 ## Important Decisions
 
@@ -136,7 +195,7 @@ Initial Phase 1 foundation committed to the repository.
 - PDO prepared statements only; `PDO::ATTR_EMULATE_PREPARES = false`.
 - `th_hash_password()` / `th_verify_password()` wrap `password_hash()`.
 - CSRF: `th_csrf_field()` in forms, `th_csrf_verify()` server-side (to be
-  enforced in Phase 2 when forms start submitting).
+  enforced on every POST form since Phase 2).
 - Output escaping via `e()` everywhere user data is printed.
 - Sessions: HttpOnly, SameSite=Lax, Secure on HTTPS, regenerated every 30 min.
 - Headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
@@ -154,24 +213,22 @@ Initial Phase 1 foundation committed to the repository.
 
 ## Known Issues
 
-- Auth forms are visually present but disabled (Phase 2 will implement them).
-- Handle availability check on the homepage is client-side format validation
-  only; real availability requires the database (Phase 3).
+- Auth requires a configured database; without `.env` DB credentials the pages
+  render but submissions report that the service is unavailable.
+- Handle availability check on the homepage is still client-side format
+  validation only; real availability lands in Phase 3.
 - No automated test suite yet (manual lint + smoke tests).
 - The Lovable preview cannot execute PHP; run the app locally
   (`php -S localhost:8000 -t public`) or on cPanel. The PHP source lives in the
   `toyaab-handle/` folder of the Lovable workspace and is mirrored to the root
   of the GitHub repository.
 
-## Next Steps (Phase 2 backlog)
+## Next Steps (Phase 3 backlog)
 
-1. `users` table (id, email UNIQUE, password_hash, status, timestamps) and
-   `handles`/username table with a UNIQUE lowercase index.
-2. Registration, login, logout with CSRF enforcement and validation.
-3. Password reset tokens (hashed, single-use, expiring).
-4. Login rate limiting / lockout.
-5. `models/User.php` + `services/AuthService.php`.
-6. Auth middleware helper for protected routes and a minimal dashboard shell.
+1. Real handle availability check on the homepage (database-backed).
+2. Handle claiming flow and reservation rules (reserved/blocked words).
+3. Handle change history and rate limits.
+4. Wire `/@username` to real profile data.
 
 ## GitHub Commits
 

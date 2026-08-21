@@ -1,4 +1,5 @@
 <?php /** Shared page head + site header. Expects $title and $description. */ ?>
+<?php $thUser = function_exists('th_auth_user') ? th_auth_user() : null; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -20,8 +21,17 @@
         <span class="brand-name">Toyaab <strong>Handle</strong></span>
     </a>
     <nav class="site-nav">
-        <a href="/login">Sign in</a>
-        <a class="btn btn-primary" href="/register">Claim your handle</a>
+        <?php if ($thUser !== null): ?>
+            <a href="<?= e(th_handle_url($thUser['username_display'])) ?>">@<?= e($thUser['username_display']) ?></a>
+            <a href="/dashboard">Dashboard</a>
+            <form class="nav-form" method="post" action="/logout">
+                <?= th_csrf_field() ?>
+                <button class="btn" type="submit">Sign out</button>
+            </form>
+        <?php else: ?>
+            <a href="/login">Sign in</a>
+            <a class="btn btn-primary" href="/register">Claim your handle</a>
+        <?php endif; ?>
     </nav>
 </header>
 <main class="site-main">

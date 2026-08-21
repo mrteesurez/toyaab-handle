@@ -126,3 +126,56 @@ code {
 /* ---------------------------------------------------------------- footer - */
 .site-footer { border-top: 1px solid var(--line); padding: 2rem clamp(1rem, 5vw, 4rem); font-size: .9rem; color: var(--ink-soft); }
 .site-footer p { margin: .2rem 0; }
+
+/* --------------------------------------------------------- auth (Phase 2) - */
+.panel-narrow { max-width: 30rem; }
+
+.alert {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: .75rem .9rem;
+    margin: 0 0 1rem;
+    font-size: .93rem;
+}
+.alert-success { background: var(--brand-soft); border-color: #bfe3d9; color: var(--brand-strong); }
+.alert-error { background: #fdf0ef; border-color: #f4c9c4; color: #b42318; }
+
+.field-error { color: #b42318; font-size: .85rem; margin: .15rem 0 0; }
+.hint { color: var(--ink-soft); font-size: .85rem; margin: .15rem 0 0; }
+
+.input-prefix {
+    display: flex; align-items: stretch;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: #fff; overflow: hidden;
+}
+.input-prefix span {
+    display: grid; place-items: center;
+    padding: 0 .7rem;
+    background: var(--surface-alt);
+    border-right: 1px solid var(--line);
+    color: var(--ink-soft); font-size: .95rem;
+}
+.input-prefix input { flex: 1 1 auto; min-width: 0; border: 0; padding: .7rem .8rem; font: inherit; }
+.input-prefix input:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+
+.checkbox {
+    display: flex; align-items: center; gap: .5rem;
+    font-weight: 500; font-size: .92rem; margin-top: .9rem;
+}
+.checkbox input { width: auto; margin: 0; }
+
+.detail-grid {
+    display: grid; gap: .35rem 1rem;
+    grid-template-columns: max-content 1fr;
+    margin: 1.2rem 0;
+    font-size: .95rem;
+}
+.detail-grid dt { color: var(--ink-soft); }
+.detail-grid dd { margin: 0; word-break: break-word; }
+
+.nav-form { display: inline; margin: 0; }
+.nav-form button {
+    border: 0; background: none; padding: 0;
+    font: inherit; font-weight: 600;
+    color: var(--brand-strong); cursor: pointer;
+}
