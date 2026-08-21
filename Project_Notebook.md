@@ -235,3 +235,5 @@ rate limiting) and a dashboard shell.
 | Date | Commit | Message |
 | --- | --- | --- |
 | 2026-08-18 | `fe68599` | Phase 1: project foundation, architecture and setup |
+| 2026-08-18 | `a9ee4a4` | Docs: record Phase 1 commit hash |
+| 2026-08-21 | `c0ef6e3` | Phase 2: database architecture and authentication system |
