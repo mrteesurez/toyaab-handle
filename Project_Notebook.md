@@ -15,9 +15,10 @@ Toyaab Account.
 
 - **Phase 1 (Foundation, architecture and project setup): COMPLETE**
 - **Phase 2 (Database architecture and authentication system): COMPLETE**
+- **Phase 3.1 (Handle claiming system): COMPLETE**
 - Application runs with no PHP errors; auth pages render without a database and
   operate fully once `.env` DB credentials are set.
-- Awaiting instruction to begin Phase 3 (handle claiming and username system).
+- Awaiting instruction to begin the next phase (profile creation and editing).
 
 ## Technology Stack
 
@@ -151,15 +152,49 @@ Connection layer (`th_db()`, `th_query()`, `th_fetch()`, `th_fetch_all()`) is re
 - **Current status:** complete and pushed to GitHub `main`.
 - **Next recommended phase:** Phase 3 - handle claiming and username system.
 
+### Phase 3.1 - Handle Claiming System
+
+- **Date:** 2026-08-22
+- **Goal:** let a registered user claim one unique `@handle`, with reserved
+  words, live availability feedback and race-condition safety.
+- **Database (migration `002_handle_claiming.sql`):** `users.username` and
+  `users.username_display` are now NULLable (an account can exist before a
+  handle is claimed) and `users.username_claimed_at` records the claim time.
+  `database/schema.sql` and `public/downloads/toyaab_handle.sql` were refreshed
+  to match, so a fresh cPanel import already includes the Phase 3 columns.
+- **Rules (`services/HandleService.php`):** normalization (strip `@`/spaces,
+  lowercase), format validation (3-30 chars, must start with a letter,
+  `[a-z0-9_]`, no trailing `_`, no `__`), reserved-word check, availability
+  lookup and `handle_claim()`.
+- **Reserved handles (`config/reserved_handles.php`):** 80+ system routes,
+  infrastructure paths and brand words, extendable through the
+  `RESERVED_HANDLES` environment variable.
+- **Race protection:** `user_claim_username()` performs a conditional UPDATE
+  (`WHERE id = ? AND (username IS NULL OR username = '')`) and translates a
+  MySQL duplicate-key error (SQLSTATE 23000) into a friendly "just claimed by
+  someone else" message. The UNIQUE index is the real guarantee.
+- **Endpoint:** `GET /api/handle/check?username=toheeb` returns
+  `{ query, handle, display, valid, available, reserved, status, message, url }`.
+  Status values: `invalid`, `reserved`, `unavailable`, `available`, `unknown`
+  (503 when the database is unreachable). It never exposes account data.
+- **UI:** `/claim` (auth + CSRF protected) with a prefixed input and live
+  feedback; the homepage input uses the same debounced check; the header and
+  dashboard now show "Claim your handle" when no handle exists.
+- **Routing:** `/@username` now rejects reserved handles with a 404.
+- **Testing:** `php -l` clean on all PHP files (PHP 8.4); smoke-tested `/`,
+  `/health`, `/claim` (redirects to `/login` when signed out), `/@toheeb` (200),
+  `/@admin` (404) and the JSON endpoint for available/reserved/invalid inputs.
+
 ## Current Phase
 
-None in progress. Waiting for explicit instruction to start Phase 3.
+None in progress. Waiting for explicit instruction to start the next phase.
 
 ## Latest Changes
 
-Phase 2 delivered: relational schema plus a full authentication system
-(registration, login, logout, remember me, email verification, password reset,
-rate limiting) and a dashboard shell.
+Phase 3.1 delivered: the handle claiming system - handle rules service,
+reserved-handle config, migration 002, the JSON availability endpoint, the
+`/claim` page with debounced live feedback and reserved-handle 404s on
+`/@username`.
 
 ## Bug Fixes
 
@@ -188,6 +223,8 @@ rate limiting) and a dashboard shell.
 
 - `GET /health` - JSON: `{ app, env, php, database, time }`. Development and
   deployment smoke check.
+- `GET /api/handle/check?username=...` - JSON handle availability
+  (`valid`, `available`, `reserved`, `status`, `message`, `url`).
 - Public API (`/api/v1/...`) is deliberately deferred to Phase 8.
 
 ## Security Notes
@@ -215,20 +252,17 @@ rate limiting) and a dashboard shell.
 
 - Auth requires a configured database; without `.env` DB credentials the pages
   render but submissions report that the service is unavailable.
-- Handle availability check on the homepage is still client-side format
-  validation only; real availability lands in Phase 3.
 - No automated test suite yet (manual lint + smoke tests).
 - The Lovable preview cannot execute PHP; run the app locally
   (`php -S localhost:8000 -t public`) or on cPanel. The PHP source lives in the
   `toyaab-handle/` folder of the Lovable workspace and is mirrored to the root
   of the GitHub repository.
 
-## Next Steps (Phase 3 backlog)
+## Next Steps (Phase 4 backlog)
 
-1. Real handle availability check on the homepage (database-backed).
-2. Handle claiming flow and reservation rules (reserved/blocked words).
-3. Handle change history and rate limits.
-4. Wire `/@username` to real profile data.
+1. Profile creation and editing (display name, bio, location, avatar).
+2. Handle change history and rate limits.
+3. Wire `/@username` to real profile data.
 
 ## GitHub Commits
 

@@ -179,3 +179,10 @@ code {
     font: inherit; font-weight: 600;
     color: var(--brand-strong); cursor: pointer;
 }
+
+/* ------------------------------------------ handle availability (Phase 3) - */
+.handle-status.is-checking { color: var(--ink-soft); }
+.handle-status.is-available { color: var(--brand-strong); font-weight: 600; }
+.handle-status.is-unavailable,
+.handle-status.is-invalid { color: #b42318; }
+.handle-status.error { color: #b42318; }

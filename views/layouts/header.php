@@ -22,7 +22,11 @@
     </a>
     <nav class="site-nav">
         <?php if ($thUser !== null): ?>
-            <a href="<?= e(th_handle_url($thUser['username_display'])) ?>">@<?= e($thUser['username_display']) ?></a>
+            <?php if (!empty($thUser['username'])): ?>
+                <a href="<?= e(th_handle_url($thUser['username_display'])) ?>">@<?= e($thUser['username_display']) ?></a>
+            <?php else: ?>
+                <a href="/claim">Claim your handle</a>
+            <?php endif; ?>
             <a href="/dashboard">Dashboard</a>
             <form class="nav-form" method="post" action="/logout">
                 <?= th_csrf_field() ?>

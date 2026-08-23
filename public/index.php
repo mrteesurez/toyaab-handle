@@ -16,6 +16,7 @@ require_once TH_ROOT . '/controllers/HomeController.php';
 require_once TH_ROOT . '/controllers/AuthController.php';
 require_once TH_ROOT . '/controllers/DashboardController.php';
 require_once TH_ROOT . '/controllers/ProfileController.php';
+require_once TH_ROOT . '/controllers/HandleController.php';
 
 th_security_headers();
 
@@ -37,6 +38,11 @@ th_post('/reset-password', 'auth_reset_submit');
 
 th_get('/verify-email', 'auth_verify_page');
 th_post('/verify-email/resend', 'auth_verify_resend');
+
+// Handle claiming (Phase 3.1).
+th_get('/api/handle/check', 'handle_check_api');
+th_get('/claim', 'handle_claim_page');
+th_post('/claim', 'handle_claim_submit');
 
 // Authenticated area.
 th_get('/dashboard', 'dashboard_index');

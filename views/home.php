@@ -10,10 +10,11 @@
     <form class="claim-form" action="/register" method="get" novalidate>
         <span class="claim-prefix">handle.toyaab.com/@</span>
         <input type="text" name="username" id="claim-username" placeholder="yourname"
+               data-handle-check="1" data-handle-hint="claim-hint"
                pattern="[A-Za-z][A-Za-z0-9_]{2,29}" autocomplete="off" spellcheck="false">
         <button class="btn btn-primary" type="submit">Check availability</button>
     </form>
-    <p class="claim-hint" id="claim-hint">3-30 characters, letters, numbers and underscores.</p>
+    <p class="claim-hint handle-status" id="claim-hint">3-30 characters, letters, numbers and underscores.</p>
 </section>
 
 <section class="cards">

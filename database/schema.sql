@@ -1,5 +1,5 @@
 -- =====================================================================
---  Toyaab Handle - full database schema (Phase 2.1)
+--  Toyaab Handle - full database schema (Phase 3.1)
 --  MySQL 5.7+ / MariaDB 10.3+  |  InnoDB  |  utf8mb4_unicode_ci
 --
 --  Import in cPanel:  phpMyAdmin > select database > Import > this file.
@@ -35,8 +35,9 @@ CREATE TABLE `users` (
     `id`                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     `name`              VARCHAR(100)    NOT NULL,
     `email`             VARCHAR(190)    NOT NULL COMMENT 'always stored lowercase',
-    `username`          VARCHAR(30)     NOT NULL COMMENT 'lowercase handle, unique',
-    `username_display`  VARCHAR(30)     NOT NULL COMMENT 'casing the user typed',
+    `username`          VARCHAR(30)     NULL DEFAULT NULL COMMENT 'lowercase handle, unique, NULL until claimed',
+    `username_display`  VARCHAR(30)     NULL DEFAULT NULL COMMENT 'casing the user typed',
+    `username_claimed_at` DATETIME      NULL DEFAULT NULL COMMENT 'when the handle was claimed',
     `password_hash`     VARCHAR(255)    NOT NULL COMMENT 'password_hash() output only',
     `status`            ENUM('pending','active','suspended','deactivated') NOT NULL DEFAULT 'pending',
     `email_verified_at` DATETIME        NULL DEFAULT NULL,

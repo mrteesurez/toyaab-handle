@@ -12,6 +12,7 @@ require_once TH_ROOT . '/models/User.php';
 require_once TH_ROOT . '/models/Token.php';
 require_once TH_ROOT . '/models/LoginAttempt.php';
 require_once TH_ROOT . '/services/MailService.php';
+require_once TH_ROOT . '/services/HandleService.php';
 
 const TH_PASSWORD_MIN = 8;
 
@@ -35,7 +36,7 @@ function auth_register(array $input): array
 {
     $name     = th_clean($input['name'] ?? '');
     $email    = strtolower(th_clean($input['email'] ?? ''));
-    $username = strtolower(ltrim(th_clean($input['username'] ?? ''), '@'));
+    $username = handle_normalize($input['username'] ?? '');
     $password = (string) ($input['password'] ?? '');
     $confirm  = (string) ($input['password_confirmation'] ?? '');
     $terms    = !empty($input['terms']);
@@ -48,10 +49,10 @@ function auth_register(array $input): array
     if (!th_is_valid_email($email) || mb_strlen($email) > 190) {
         $errors['email'] = 'Please enter a valid email address.';
     }
-    if (!th_is_valid_username($username)) {
-        $errors['username'] = 'Handles are 3-30 characters, start with a letter, and use letters, numbers or underscore.';
-    } elseif (in_array($username, th_reserved_handles(), true)) {
-        $errors['username'] = 'That handle is reserved.';
+    if ($handleError = handle_format_error($username)) {
+        $errors['username'] = $handleError;
+    } elseif (handle_is_reserved($username)) {
+        $errors['username'] = 'That handle is reserved by Toyaab.';
     }
     if (!$terms) {
         $errors['terms'] = 'You must accept the terms to continue.';
@@ -217,12 +218,3 @@ function auth_reset_password(string $token, string $password, string $confirm): 
     return ['ok' => true, 'errors' => []];
 }
 
-/** Handles the application reserves for itself. */
-function th_reserved_handles(): array
-{
-    return [
-        'admin', 'administrator', 'api', 'app', 'assets', 'blog', 'dashboard', 'help',
-        'handle', 'login', 'logout', 'register', 'root', 'search', 'settings', 'support',
-        'system', 'toyaab', 'user', 'users', 'www',
-    ];
-}

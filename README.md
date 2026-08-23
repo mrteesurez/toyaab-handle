@@ -37,7 +37,7 @@ A handle such as `@toheeb` represents a person:
 | --- | --- |
 | Foundation, architecture, routing, config, security helpers | Phase 1 - done |
 | Database and authentication | Phase 2 - done |
-| Handle claiming and username system | Phase 3 - planned |
+| Handle claiming and username system | Phase 3.1 - done |
 | Profile creation and editing | Phase 4 - planned |
 | Public profile pages | Phase 5 - planned |
 | Profile links and customization | Phase 6 - planned |
@@ -126,6 +126,8 @@ Open <http://localhost:8000>. Useful routes:
 - `/forgot-password`, `/reset-password` password recovery
 - `/verify-email` email verification
 - `/dashboard` authenticated area (redirects to `/login` when signed out)
+- `/claim` claim your unique handle (authenticated)
+- `/api/handle/check?username=toheeb` JSON availability check
 - `/@yourname` public handle placeholder (real data in Phase 5)
 - `/health` JSON health check (PHP version + database reachability)
 
@@ -140,13 +142,15 @@ Phase 2 requires MySQL. The fastest path on cPanel:
 3. Fill the `DB_*` values in `.env`.
 
 Working locally you can instead run `database/schema.sql` followed by the files
-in `database/migrations/` (currently `001_create_core_schema.sql`).
+in `database/migrations/` (`001_create_core_schema.sql`, then
+`002_handle_claiming.sql`). An existing Phase 2 database only needs migration
+002; a fresh import of `toyaab_handle.sql` already contains everything.
 
 ### Tables
 
 | Table | Purpose |
 | --- | --- |
-| `users` | account, unique email, unique lowercase handle, password hash, status |
+| `users` | account, unique email, unique lowercase handle (nullable until claimed, with `username_claimed_at`), password hash, status |
 | `profiles` | display name, bio, avatar, location, professional info (1:1 with user) |
 | `profile_links` | ordered custom/social links per profile |
 | `user_badges` | verification and other badges |
@@ -189,6 +193,15 @@ GET /api/v1/handles/{username}   # public profile data
 GET /api/v1/handles/check        # availability check
 ```
 
+Available today (Phase 3.1):
+
+```
+GET /api/handle/check?username=toheeb
+{ "handle":"toheeb", "valid":true, "available":true, "reserved":false,
+  "status":"available", "message":"@toheeb is available.",
+  "url":"https://handle.toyaab.com/@toheeb" }
+```
+
 Phase 1 only exposes `/health`. API responses will be JSON, never include
 private fields, and will be rate limited.
 
@@ -213,10 +226,12 @@ verify the push.
 
 ## Current project status
 
-**Phase 2 complete** - relational database schema (with a ready-to-import SQL
-file), registration, login/logout, remember me, email verification, password
-reset, login rate limiting, CSRF-protected forms, flash messaging and an
-authenticated dashboard shell.
+**Phase 3.1 complete** - on top of the Phase 2 database and authentication
+system, users can now claim one unique handle: normalized lowercase storage
+with separate display casing, strict format rules (3-30 chars, letter first,
+letters/numbers/underscore), an expandable reserved-handle list, a JSON
+availability endpoint, a `/claim` page with live feedback, and database-level
+uniqueness for race-condition protection.
 
 ## How to continue development
 

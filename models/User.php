@@ -100,3 +100,28 @@ function user_soft_delete(int $userId): void
 {
     th_query("UPDATE users SET deleted_at = NOW(), status = 'deactivated' WHERE id = ?", [$userId]);
 }
+
+/**
+ * Claim a handle for an account that does not have one (Phase 3).
+ *
+ * Returns false when the handle was taken in the meantime: the UNIQUE index on
+ * users.username is the authoritative, race-proof guard.
+ */
+function user_claim_username(int $userId, string $username, string $display): bool
+{
+    try {
+        $stmt = th_query(
+            'UPDATE users
+                SET username = ?, username_display = ?, username_claimed_at = NOW()
+              WHERE id = ? AND (username IS NULL OR username = \'\')',
+            [strtolower($username), $display, $userId]
+        );
+
+        return $stmt->rowCount() === 1;
+    } catch (PDOException $e) {
+        if ($e->getCode() === '23000') {   // duplicate key = someone else won
+            return false;
+        }
+        throw $e;
+    }
+}
