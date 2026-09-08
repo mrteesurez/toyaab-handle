@@ -245,3 +245,58 @@ code {
     .dash-card { padding: 1.5rem; }
     .dash-actions .btn { flex: 0 0 auto; }
 }
+
+/* --------------------------------------------------- profile editor (P4) -- */
+.avatar-img { object-fit: cover; padding: 0; }
+.progress {
+    background: var(--surface-alt);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    height: .6rem;
+    overflow: hidden;
+    margin: .4rem 0 .6rem;
+}
+.progress-bar { display: block; height: 100%; background: var(--brand); }
+
+.cover-preview {
+    display: grid;
+    place-items: center;
+    min-height: 8rem;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-alt);
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+.cover-preview img { width: 100%; height: 100%; max-height: 12rem; object-fit: cover; display: block; }
+
+.upload-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; }
+.upload-form { display: grid; gap: .4rem; }
+.upload-form label { font-weight: 600; font-size: .9rem; }
+.inline-form { margin: 0; }
+
+.profile-form { display: grid; gap: 1.2rem; }
+.field { display: grid; gap: .35rem; margin-bottom: 1rem; }
+.field > label { font-weight: 600; font-size: .9rem; }
+.field input[type="text"],
+.field input[type="url"],
+.field input[type="tel"],
+.field input[type="email"],
+.field textarea {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: .7rem .8rem;
+    font: inherit;
+    width: 100%;
+    box-sizing: border-box;
+}
+.field textarea { resize: vertical; }
+.static-value { margin: 0; font-weight: 600; }
+
+.check { display: flex; align-items: center; gap: .5rem; font-size: .92rem; margin: .35rem 0; }
+.check input { width: auto; margin: 0; }
+
+.btn-secondary { background: var(--surface-alt); border-color: var(--line); color: var(--ink); }
+.btn-link { background: none; border: 0; color: var(--brand-strong); text-decoration: underline; cursor: pointer; padding: .4rem 0; }
+
+.form-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }

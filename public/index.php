@@ -17,6 +17,7 @@ require_once TH_ROOT . '/controllers/AuthController.php';
 require_once TH_ROOT . '/controllers/DashboardController.php';
 require_once TH_ROOT . '/controllers/ProfileController.php';
 require_once TH_ROOT . '/controllers/HandleController.php';
+require_once TH_ROOT . '/controllers/MediaController.php';
 
 th_security_headers();
 
@@ -49,6 +50,14 @@ th_get('/dashboard', 'dashboard_index');
 th_get('/dashboard/profile', 'dashboard_profile');
 th_get('/dashboard/handle', 'dashboard_handle');
 th_get('/dashboard/account', 'dashboard_account');
+
+// Profile editing (Phase 4).
+th_post('/dashboard/profile', 'dashboard_profile_update');
+th_post('/dashboard/profile/image', 'dashboard_profile_image_upload');
+th_post('/dashboard/profile/image/remove', 'dashboard_profile_image_remove');
+
+// Uploaded images live outside the web root and are streamed from here.
+th_get('/media/(avatars|covers)/([A-Za-z0-9_]+\\.(?:jpg|jpeg|png|gif|webp))', 'media_show');
 
 // Public handle: /@username  (real data in Phase 5).
 th_get('/@([A-Za-z0-9_]{3,30})', 'profile_show');

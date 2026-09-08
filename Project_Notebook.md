@@ -215,15 +215,57 @@ Connection layer (`th_db()`, `th_query()`, `th_fetch()`, `th_fetch_all()`) is re
   `/health`, `/login`, `/@toheeb` (200) and all four dashboard routes
   (302 to `/login` when signed out).
 
+### Phase 4 - profile creation and editing (complete)
+
+- **Schema:** `database/migrations/003_profile_phase4.sql` adds `pronouns`,
+  `professional_title`, `public_email`, `public_phone`, `show_email`,
+  `show_phone`, `avatar_thumb_path`, `cover_thumb_path` and
+  `completion_percent` to `profiles`. `database/schema.sql` (and the download
+  copy) were regenerated to match, so a fresh install needs no migration.
+- **Data layer:** `models/Profile.php` gained a whitelisted `profile_update()`
+  (only `TH_PROFILE_FIELDS` can ever be written), image path writers and social
+  link CRUD. Social links reuse the existing `profile_links` table with `icon`
+  holding the platform key (`facebook`, `x`, `instagram`, `linkedin`, `github`,
+  `youtube`, `tiktok`, `whatsapp`, `custom`).
+- **Domain logic:** `services/ProfileService.php` validates the details form and
+  the links form, normalises URLs (adds `https://`, rejects non-http schemes),
+  saves images and recalculates the completion score after every write.
+- **Uploads:** new `includes/upload.php`. Every upload is checked for the real
+  MIME type with `finfo` plus `getimagesize()`, an allowed extension, and a size
+  cap (2 MB avatar / 5 MB cover). Filenames are regenerated as 32 random hex
+  characters with an extension derived from the sniffed MIME, so
+  `avatar.php.jpg` can never survive. Files are written to `storage/uploads/`
+  (outside the web root) with a hardened `.htaccess`, an optimised copy is
+  produced with GD (512x512 avatar, 1600x500 cover) and failures degrade
+  gracefully to a flash message.
+- **Serving images:** `controllers/MediaController.php` streams uploads through
+  `GET /media/(avatars|covers)/<file>` with a strict path whitelist, a fixed
+  image content type and `nosniff`.
+- **Editor UI:** `views/dashboard/profile.php` is now a real editor - completion
+  bar, photo/cover upload and removal, identity fields, optional information
+  (title, pronouns, location, website, contact email/phone with per-field
+  visibility switches), the nine social link fields and the visibility choice.
+  No field is required; blanks simply clear the value.
+- **Privacy:** `public` and `unlisted` are the two exposed options plus a
+  "list me in Toyaab Search" opt-in. Unlisted profiles stay reachable by direct
+  URL - discovery is what gets switched off.
+- **Completion:** ten equally weighted checklist items; the percentage is also
+  stored on the row (`completion_percent`) for future search ranking.
+- **Routes:** `POST /dashboard/profile`, `POST /dashboard/profile/image`,
+  `POST /dashboard/profile/image/remove`, `GET /media/...` - all writes behind
+  `th_require_auth()` + `th_verify_csrf_or_fail()`.
+- **Testing:** `php -l` clean on all 44 PHP files (PHP 8.4).
+
 ## Current Phase
 
-None in progress. Waiting for explicit instruction to start the next phase.
+None in progress. Phase 4 is complete; waiting for instruction to start Phase 5.
 
 ## Latest Changes
 
-Phase 3.2 delivered: the user handle dashboard - profile model and completion
-service, four dashboard screens with section navigation, a reusable handle card
-with copy-to-clipboard, and mobile-first CSS built for low-bandwidth users.
+Phase 4 delivered: full profile creation and editing - identity and optional
+fields, nine social links, secure avatar/cover uploads with optimised copies
+served from outside the web root, public/unlisted visibility with a search
+opt-in, and a stored profile completion percentage.
 
 ## Bug Fixes
 
@@ -267,7 +309,14 @@ with copy-to-clipboard, and mobile-first CSS built for low-bandwidth users.
 - Headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
   `Permissions-Policy`.
 - `storage/logs` denied via `.htaccess`; uploads folder is not executable.
-- Rate limiting, abuse protection and upload hardening: Phases 2/9.
+- Uploads (Phase 4): real MIME sniffing (`finfo` + `getimagesize`), extension
+  whitelist, size caps, random filenames, extension derived from the sniffed
+  MIME, stored outside the web root, `php_flag engine off` + `Require all
+  denied` in `storage/uploads/.htaccess`, and served only through `/media/...`
+  with a strict regex whitelist and `nosniff`.
+- Profile writes use a column whitelist (`TH_PROFILE_FIELDS`), so form input can
+  never reach an unexpected column.
+- Rate limiting and further abuse protection: Phase 9.
 
 ## Deployment Notes
 
@@ -287,11 +336,13 @@ with copy-to-clipboard, and mobile-first CSS built for low-bandwidth users.
   `toyaab-handle/` folder of the Lovable workspace and is mirrored to the root
   of the GitHub repository.
 
-## Next Steps (Phase 4 backlog)
+## Next Steps (Phase 5 backlog)
 
-1. Profile creation and editing (display name, bio, location, avatar).
-2. Handle change history and rate limits.
-3. Wire `/@username` to real profile data.
+1. Public profile page: render real profile data and social links at
+   `/@username`, respecting `visibility`, `show_email` and `show_phone`.
+2. Public profile styling, share cards and Open Graph metadata.
+3. View counting and Toyaab Search indexing (`is_indexable`, `search_synced_at`).
+4. Handle change history and rate limits.
 
 ## GitHub Commits
 
@@ -303,3 +354,4 @@ with copy-to-clipboard, and mobile-first CSS built for low-bandwidth users.
 | 2026-08-22 | `c0d2fe2` | Phase 3.1: handle claiming system |
 | 2026-08-22 | `b59e146` | Docs: record Phase 3.1 commit hash |
 | 2026-09-08 | `8dd8a26` | Phase 3.2: user handle dashboard |
+| 2026-09-08 | `PENDING` | Phase 4: profile creation and editing |
