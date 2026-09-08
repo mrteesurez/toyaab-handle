@@ -16,6 +16,7 @@ Toyaab Account.
 - **Phase 1 (Foundation, architecture and project setup): COMPLETE**
 - **Phase 2 (Database architecture and authentication system): COMPLETE**
 - **Phase 3.1 (Handle claiming system): COMPLETE**
+- **Phase 3.2 (User handle dashboard): COMPLETE**
 - Application runs with no PHP errors; auth pages render without a database and
   operate fully once `.env` DB credentials are set.
 - Awaiting instruction to begin the next phase (profile creation and editing).
@@ -185,16 +186,44 @@ Connection layer (`th_db()`, `th_query()`, `th_fetch()`, `th_fetch_all()`) is re
   `/health`, `/claim` (redirects to `/login` when signed out), `/@toheeb` (200),
   `/@admin` (404) and the JSON endpoint for available/reserved/invalid inputs.
 
+### Phase 3.2 - User Handle Dashboard
+
+- **Date:** 2026-09-08
+- **Goal:** an authenticated, mobile-first dashboard focused purely on digital
+  identity - no posts, followers, likes or messaging.
+- **Data layer:** `models/Profile.php` (`profile_find_by_user()`,
+  `profile_ensure()`, `profile_link_count()`) and `services/ProfileService.php`
+  (`profile_completion()`, `profile_display_name()`, `profile_initials()`).
+- **Completion scoring:** eight equally weighted checklist items (account,
+  handle, verified email, display name, headline, bio, picture, at least one
+  link) rendered as a percentage plus an actionable list; each unfinished item
+  links to the screen that fixes it.
+- **Controller:** `dashboard_context()` builds shared data once; four actions
+  render overview, edit profile, handle settings and account settings.
+- **Views:** `views/dashboard/index.php`, `profile.php`, `handle.php`,
+  `account.php`, plus `partials/nav.php` (pill section nav) and
+  `partials/handle-card.php` (the reusable `@handle` + public URL card with
+  Copy link and View profile).
+- **Low-bandwidth first:** no images, no web fonts, no JS framework. The avatar
+  is a CSS circle with the user's initials; the layout is a single column that
+  widens at 40rem. Copy-to-clipboard is ~40 lines of vanilla JS using
+  `navigator.clipboard` with a `execCommand`/manual-select fallback so it still
+  works on older Android browsers and non-HTTPS contexts.
+- **Routes:** `/dashboard`, `/dashboard/profile`, `/dashboard/handle`,
+  `/dashboard/account` (all behind `th_require_auth()`).
+- **Testing:** `php -l` clean on all PHP files (PHP 8.4); smoke-tested `/`,
+  `/health`, `/login`, `/@toheeb` (200) and all four dashboard routes
+  (302 to `/login` when signed out).
+
 ## Current Phase
 
 None in progress. Waiting for explicit instruction to start the next phase.
 
 ## Latest Changes
 
-Phase 3.1 delivered: the handle claiming system - handle rules service,
-reserved-handle config, migration 002, the JSON availability endpoint, the
-`/claim` page with debounced live feedback and reserved-handle 404s on
-`/@username`.
+Phase 3.2 delivered: the user handle dashboard - profile model and completion
+service, four dashboard screens with section navigation, a reusable handle card
+with copy-to-clipboard, and mobile-first CSS built for low-bandwidth users.
 
 ## Bug Fixes
 

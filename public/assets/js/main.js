@@ -65,3 +65,49 @@
     var inputs = document.querySelectorAll("[data-handle-check]");
     Array.prototype.forEach.call(inputs, wire);
 })();
+
+/* Copy-to-clipboard for the public profile URL (Phase 3.2).
+   Tiny and dependency-free, with a select-the-text fallback for older or
+   non-secure-context browsers common on low-bandwidth connections. */
+(function () {
+    "use strict";
+
+    function status(el, state, message) {
+        if (!el) return;
+        el.classList.remove("is-copied", "is-failed");
+        if (state) el.classList.add(state);
+        el.textContent = message;
+    }
+
+    function fallback(input, note) {
+        try {
+            input.focus();
+            input.select();
+            input.setSelectionRange(0, input.value.length);
+            if (document.execCommand && document.execCommand("copy")) {
+                status(note, "is-copied", "Link copied.");
+                return;
+            }
+        } catch (err) { /* ignore */ }
+        status(note, "is-failed", "Press Ctrl+C (or hold to copy) - the link is selected.");
+    }
+
+    var buttons = document.querySelectorAll("[data-copy-target]");
+    Array.prototype.forEach.call(buttons, function (btn) {
+        btn.addEventListener("click", function () {
+            var input = document.getElementById(btn.getAttribute("data-copy-target") || "");
+            var note = document.getElementById(btn.getAttribute("data-copy-status") || "");
+            if (!input) return;
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(input.value).then(function () {
+                    status(note, "is-copied", "Link copied.");
+                }).catch(function () {
+                    fallback(input, note);
+                });
+            } else {
+                fallback(input, note);
+            }
+        });
+    });
+})();

@@ -38,6 +38,7 @@ A handle such as `@toheeb` represents a person:
 | Foundation, architecture, routing, config, security helpers | Phase 1 - done |
 | Database and authentication | Phase 2 - done |
 | Handle claiming and username system | Phase 3.1 - done |
+| User handle dashboard | Phase 3.2 - done |
 | Profile creation and editing | Phase 4 - planned |
 | Public profile pages | Phase 5 - planned |
 | Profile links and customization | Phase 6 - planned |
@@ -127,6 +128,7 @@ Open <http://localhost:8000>. Useful routes:
 - `/verify-email` email verification
 - `/dashboard` authenticated area (redirects to `/login` when signed out)
 - `/claim` claim your unique handle (authenticated)
+- `/dashboard/profile`, `/dashboard/handle`, `/dashboard/account` dashboard sections
 - `/api/handle/check?username=toheeb` JSON availability check
 - `/@yourname` public handle placeholder (real data in Phase 5)
 - `/health` JSON health check (PHP version + database reachability)
@@ -225,6 +227,12 @@ update `README.md` and `Project_Notebook.md` -> small, clear commit -> push ->
 verify the push.
 
 ## Current project status
+
+**Phase 3.2 complete** - the authenticated dashboard shows the avatar
+initials, display name, `@handle`, profile completion percentage with an
+actionable checklist, the public profile URL with copy-to-clipboard and a
+"View profile" button, plus handle and account settings sections. It is
+mobile-first, image-free and framework-free for low-bandwidth connections.
 
 **Phase 3.1 complete** - on top of the Phase 2 database and authentication
 system, users can now claim one unique handle: normalized lowercase storage

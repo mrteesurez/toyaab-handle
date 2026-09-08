@@ -46,6 +46,9 @@ th_post('/claim', 'handle_claim_submit');
 
 // Authenticated area.
 th_get('/dashboard', 'dashboard_index');
+th_get('/dashboard/profile', 'dashboard_profile');
+th_get('/dashboard/handle', 'dashboard_handle');
+th_get('/dashboard/account', 'dashboard_account');
 
 // Public handle: /@username  (real data in Phase 5).
 th_get('/@([A-Za-z0-9_]{3,30})', 'profile_show');
