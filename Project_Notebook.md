@@ -301,3 +301,5 @@ with copy-to-clipboard, and mobile-first CSS built for low-bandwidth users.
 | 2026-08-18 | `a9ee4a4` | Docs: record Phase 1 commit hash |
 | 2026-08-21 | `c0ef6e3` | Phase 2: database architecture and authentication system |
 | 2026-08-22 | `c0d2fe2` | Phase 3.1: handle claiming system |
+| 2026-08-22 | `b59e146` | Docs: record Phase 3.1 commit hash |
+| 2026-09-08 | `8dd8a26` | Phase 3.2: user handle dashboard |
