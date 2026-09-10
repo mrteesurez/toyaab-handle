@@ -11,6 +11,17 @@
     <meta property="og:description" content="<?= e($description) ?>">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
+<?php if (!empty($robots)): ?>
+    <meta name="robots" content="<?= e($robots) ?>">
+<?php endif; ?>
+<?php if (!empty($canonical)): ?>
+    <link rel="canonical" href="<?= e($canonical) ?>">
+    <meta property="og:url" content="<?= e($canonical) ?>">
+<?php endif; ?>
+<?php if (!empty($og_image)): ?>
+    <meta property="og:image" content="<?= e($og_image) ?>">
+    <meta name="twitter:image" content="<?= e($og_image) ?>">
+<?php endif; ?>
     <link rel="icon" href="/assets/images/favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="/assets/css/main.css">
 </head>

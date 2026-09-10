@@ -298,6 +298,28 @@ opt-in, and a stored profile completion percentage.
   (`valid`, `available`, `reserved`, `status`, `message`, `url`).
 - Public API (`/api/v1/...`) is deliberately deferred to Phase 8.
 
+## Phase 5.1 - Public Profile Page (completed 2026-09-10)
+
+- `/@username` now renders the real public identity page: cover, avatar (or
+  initials), display name, handle, verification badge (email-verified
+  accounts), pronouns, professional title, headline, bio, location, website,
+  conditionally visible email/phone, social links, custom links, and
+  share / copy-profile-URL controls.
+- Identity only by design: no posts, comments, likes, followers, following or
+  feeds.
+- `profile_public_by_username()` joins users + profiles and returns only
+  active, non-deleted accounts; suspended/deactivated/deleted accounts 404.
+- Malformed, reserved, unknown and `private` handles all render the same
+  branded 404 ("Handle not found") so no profile information leaks.
+- `public` profiles are indexable; `unlisted` profiles stay reachable by
+  direct URL and are served with `noindex, nofollow`.
+- SEO/social: per-profile title, description, canonical URL and Open Graph /
+  Twitter image metadata (cover or avatar when present).
+- Performance: system fonts, no JavaScript libraries, cover image lazy-loaded;
+  the page renders fully without JS (share/copy are progressive enhancement).
+- Responsive layout for mobile, tablet and desktop; Toyaab-branded card
+  design reusing the existing design tokens.
+
 ## Security Notes
 
 - PDO prepared statements only; `PDO::ATTR_EMULATE_PREPARES = false`.
@@ -338,11 +360,9 @@ opt-in, and a stored profile completion percentage.
 
 ## Next Steps (Phase 5 backlog)
 
-1. Public profile page: render real profile data and social links at
-   `/@username`, respecting `visibility`, `show_email` and `show_phone`.
-2. Public profile styling, share cards and Open Graph metadata.
-3. View counting and Toyaab Search indexing (`is_indexable`, `search_synced_at`).
-4. Handle change history and rate limits.
+1. View counting and Toyaab Search indexing (`is_indexable`, `search_synced_at`).
+2. Handle change history and rate limits.
+3. Verification programme (the badge is currently an email-verified placeholder).
 
 ## GitHub Commits
 
@@ -355,3 +375,4 @@ opt-in, and a stored profile completion percentage.
 | 2026-08-22 | `b59e146` | Docs: record Phase 3.1 commit hash |
 | 2026-09-08 | `8dd8a26` | Phase 3.2: user handle dashboard |
 | 2026-09-08 | `8b77790` | Phase 4: profile creation and editing |
+| 2026-09-10 | `pending` | Phase 5.1: public profile page |

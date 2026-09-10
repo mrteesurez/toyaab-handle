@@ -111,3 +111,46 @@
         });
     });
 })();
+
+/* Share button on the public profile (Phase 5.1).
+   Uses the native share sheet when the device offers one and quietly falls
+   back to copying the profile URL when it does not. No libraries. */
+(function () {
+    "use strict";
+
+    function copyText(text, done) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, done);
+            return;
+        }
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "absolute";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand("copy"); } catch (err) { /* ignore */ }
+        document.body.removeChild(area);
+        done();
+    }
+
+    var buttons = document.querySelectorAll("[data-share-url]");
+    Array.prototype.forEach.call(buttons, function (btn) {
+        btn.addEventListener("click", function () {
+            var url = btn.getAttribute("data-share-url") || window.location.href;
+            var title = btn.getAttribute("data-share-title") || document.title;
+
+            if (navigator.share) {
+                navigator.share({ title: title, url: url }).catch(function () { /* dismissed */ });
+                return;
+            }
+
+            copyText(url, function () {
+                var original = btn.textContent;
+                btn.textContent = "Link copied";
+                window.setTimeout(function () { btn.textContent = original; }, 2000);
+            });
+        });
+    });
+})();

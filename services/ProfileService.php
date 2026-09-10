@@ -323,3 +323,84 @@ function profile_cover_url(?array $profile): ?string
 
     return th_upload_url($profile['cover_thumb_path'] ?? $profile['cover_path'] ?? null);
 }
+
+// ------------------------------------------------------- public profile -----
+
+/**
+ * Split a profile's stored links into social platforms and custom links for
+ * the public page. Each entry carries a pre-computed host for display.
+ *
+ * @return array{social:array<int,array{platform:string,label:string,url:string,host:string}>,
+ *               custom:array<int,array{platform:string,label:string,url:string,host:string}>}
+ */
+function profile_public_links(int $profileId): array
+{
+    $social = [];
+    $custom = [];
+
+    foreach (profile_links($profileId) as $link) {
+        $url = (string) ($link['url'] ?? '');
+        if ($url === '') {
+            continue;
+        }
+
+        $entry = [
+            'platform' => (string) ($link['icon'] ?? ''),
+            'label'    => (string) ($link['label'] ?? ''),
+            'url'      => $url,
+            'host'     => profile_link_host($url),
+        ];
+
+        if ($entry['platform'] === 'custom') {
+            $custom[] = $entry;
+        } else {
+            $social[] = $entry;
+        }
+    }
+
+    return ['social' => $social, 'custom' => $custom];
+}
+
+/** Bare host of a link URL, for compact display on the public profile. */
+function profile_link_host(string $url): string
+{
+    $host = (string) parse_url($url, PHP_URL_HOST);
+
+    return preg_replace('/^www\./i', '', $host) ?? $host;
+}
+
+/**
+ * Shape the data the public profile view needs. Private fields (email, phone)
+ * are only included when their visibility switch is on, and unlisted profiles
+ * are flagged so search engines are asked not to index them.
+ *
+ * @return array<string,mixed>
+ */
+function profile_public_view(array $record): array
+{
+    $displayName = trim((string) ($record['display_name'] ?? ''));
+    if ($displayName === '') {
+        $displayName = (string) $record['account_name'];
+    }
+
+    $handle = (string) ($record['username_display'] ?? $record['username']);
+
+    return [
+        'handle'       => $handle,
+        'handle_url'   => th_handle_url($handle),
+        'display_name' => $displayName,
+        'initials'     => profile_initials($displayName),
+        'verified'     => !empty($record['email_verified_at']),
+        'pronouns'     => $record['pronouns'] ?? null,
+        'title'        => $record['professional_title'] ?? null,
+        'headline'     => $record['headline'] ?? null,
+        'bio'          => $record['bio'] ?? null,
+        'location'     => $record['location'] ?? null,
+        'website'      => $record['website_url'] ?? null,
+        'email'        => !empty($record['show_email']) ? ($record['public_email'] ?? null) : null,
+        'phone'        => !empty($record['show_phone']) ? ($record['public_phone'] ?? null) : null,
+        'avatar_url'   => profile_avatar_url($record),
+        'cover_url'    => profile_cover_url($record),
+        'unlisted'     => ($record['visibility'] ?? 'public') === 'unlisted',
+    ];
+}

@@ -148,3 +148,32 @@ function profile_link_delete(int $profileId, string $platform): void
 {
     th_query('DELETE FROM profile_links WHERE profile_id = ? AND icon = ?', [$profileId, $platform]);
 }
+
+// ------------------------------------------------------- public profile -----
+
+/**
+ * Fetch the user + profile pair behind a public handle.
+ *
+ * Only accounts in good standing are returned: suspended, deactivated and
+ * soft-deleted accounts must never expose profile information, so they are
+ * filtered out here at the data layer (the controller then renders a 404).
+ */
+function profile_public_by_username(string $username): ?array
+{
+    return th_fetch(
+        "SELECT u.id          AS user_id,
+                u.name        AS account_name,
+                u.username,
+                u.username_display,
+                u.email_verified_at,
+                u.status,
+                p.*
+           FROM users u
+           JOIN profiles p ON p.user_id = u.id
+          WHERE u.username = ?
+            AND u.deleted_at IS NULL
+            AND u.status = 'active'
+          LIMIT 1",
+        [strtolower(trim($username))]
+    );
+}
