@@ -26,7 +26,7 @@ function profile_platforms(): array
         'youtube'  => ['YouTube',   'https://youtube.com/@yourname'],
         'tiktok'   => ['TikTok',    'https://tiktok.com/@yourname'],
         'whatsapp' => ['WhatsApp',  'https://wa.me/2348000000000'],
-        'custom'   => ['Custom link', 'https://yoursite.com'],
+        // Free-form links live in their own manager (Phase 6.1), not here.
     ];
 }
 
@@ -40,24 +40,60 @@ function profile_visibilities(): array
 
 // ----------------------------------------------------------- validation -----
 
-/** Normalise a user supplied URL, or return null when it is unusable. */
+/** Protocols that must never be stored or rendered as a profile link. */
+const TH_BLOCKED_URL_SCHEMES = [
+    'javascript', 'data', 'vbscript', 'file', 'about', 'blob', 'jar',
+    'ftp', 'php', 'chrome', 'chrome-extension', 'intent', 'ms-msdt',
+];
+
+/**
+ * Normalise a user supplied URL, or return null when it is unusable.
+ *
+ * Only http and https survive. Anything that looks like a script or data
+ * protocol is rejected outright - before any prefixing happens - so tricks
+ * such as "JaVaScript:alert(1)", "java\nscript:..." or "data:text/html,..."
+ * cannot slip through and become a clickable link on a public profile.
+ */
 function profile_normalize_url(?string $value): ?string
 {
+    // Strip control characters (including embedded newlines/tabs) first.
     $value = th_clean($value);
+    $value = trim(str_replace(["\u{200B}", "\u{FEFF}"], '', $value));
     if ($value === '') {
         return null;
+    }
+
+    // Any scheme-looking prefix is checked against the block list.
+    if (preg_match('#^\s*([a-z][a-z0-9+.\-]*)\s*:#i', $value, $m)) {
+        $scheme = strtolower($m[1]);
+        if (in_array($scheme, TH_BLOCKED_URL_SCHEMES, true)) {
+            return null;
+        }
+        if (!in_array($scheme, ['http', 'https'], true) && !preg_match('#^[a-z0-9.\-]+:\d+#i', $value)) {
+            return null;
+        }
     }
 
     if (!preg_match('#^https?://#i', $value)) {
         $value = 'https://' . ltrim($value, '/');
     }
 
-    if (!filter_var($value, FILTER_VALIDATE_URL) || mb_strlen($value) > 500) {
+    if (mb_strlen($value) > 500 || !filter_var($value, FILTER_VALIDATE_URL)) {
         return null;
     }
 
-    $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
+    $parts  = parse_url($value);
+    $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+    $host   = (string) ($parts['host'] ?? '');
+
     if (!in_array($scheme, ['http', 'https'], true)) {
+        return null;
+    }
+    // A real, dotted host (or localhost) - rejects "https://javascript:alert(1)".
+    if ($host === '' || (!str_contains($host, '.') && strtolower($host) !== 'localhost')) {
+        return null;
+    }
+    if (!preg_match('/^[a-z0-9.\-_\x{00a1}-\x{ffff}]+$/iu', $host)) {
         return null;
     }
 
@@ -264,7 +300,7 @@ function profile_completion(array $user, ?array $profile, int $linkCount = 0): a
         ['key' => 'avatar',       'label' => 'Upload a profile picture',     'done' => $filled('avatar_path'),            'href' => '/dashboard/profile'],
         ['key' => 'cover',        'label' => 'Add a cover image',            'done' => $filled('cover_path'),             'href' => '/dashboard/profile'],
         ['key' => 'location',     'label' => 'Say where you are based',      'done' => $filled('location'),               'href' => '/dashboard/profile'],
-        ['key' => 'links',        'label' => 'Add at least one link',        'done' => $linkCount > 0,                    'href' => '/dashboard/profile'],
+        ['key' => 'links',        'label' => 'Add at least one link',        'done' => $linkCount > 0,                    'href' => '/dashboard/links'],
     ];
 
     $total = count($items);
@@ -340,8 +376,15 @@ function profile_public_links(int $profileId): array
 
     foreach (profile_links($profileId) as $link) {
         $url = (string) ($link['url'] ?? '');
-        if ($url === '') {
+        // Re-check the stored value: a link is only rendered when it still
+        // passes today's safety rules, so nothing unsafe can survive in data.
+        if ($url === '' || profile_normalize_url($url) === null) {
             continue;
+        }
+
+        $isSocial = !empty($link['is_social']);
+        if (!$isSocial && empty($link['is_visible'])) {
+            continue; // disabled by the owner
         }
 
         $entry = [
@@ -349,12 +392,13 @@ function profile_public_links(int $profileId): array
             'label'    => (string) ($link['label'] ?? ''),
             'url'      => $url,
             'host'     => profile_link_host($url),
+            'glyph'    => profile_link_glyph((string) ($link['icon'] ?? '')),
         ];
 
-        if ($entry['platform'] === 'custom') {
-            $custom[] = $entry;
-        } else {
+        if ($isSocial) {
             $social[] = $entry;
+        } else {
+            $custom[] = $entry;
         }
     }
 
@@ -403,4 +447,137 @@ function profile_public_view(array $record): array
         'cover_url'    => profile_cover_url($record),
         'unlisted'     => ($record['visibility'] ?? 'public') === 'unlisted',
     ];
+}
+
+// ------------------------------------------------- profile links manager -----
+
+/**
+ * Icon keys a user can pick for a link. Text glyphs only - no icon font and no
+ * images, so the manager and the public profile stay fast on slow connections.
+ *
+ * @return array<string,array{0:string,1:string}> key => [label, glyph]
+ */
+function profile_link_icons(): array
+{
+    return [
+        'link'      => ['Link',      '&#128279;'],
+        'website'   => ['Website',   '&#127760;'],
+        'store'     => ['Store',     '&#128717;'],
+        'business'  => ['Business',  '&#128188;'],
+        'portfolio' => ['Portfolio', '&#127912;'],
+        'document'  => ['Document',  '&#128196;'],
+        'video'     => ['Video',     '&#9654;'],
+        'music'     => ['Music',     '&#9835;'],
+        'chat'      => ['Chat',      '&#128172;'],
+        'phone'     => ['Phone',     '&#128222;'],
+        'email'     => ['Email',     '&#9993;'],
+        'calendar'  => ['Calendar',  '&#128197;'],
+    ];
+}
+
+/** HTML entity glyph for an icon key (already safe to print unescaped). */
+function profile_link_glyph(?string $icon): string
+{
+    $icons = profile_link_icons();
+    $key   = (string) $icon;
+
+    return $icons[$key][1] ?? $icons['link'][1];
+}
+
+function profile_link_icon_is_valid(?string $icon): bool
+{
+    return $icon !== null && $icon !== '' && isset(profile_link_icons()[$icon]);
+}
+
+/**
+ * Validate one add/edit link submission.
+ *
+ * @param array<string,mixed> $input
+ * @return array{0:array<string,string>,1:array{label:string,url:string,icon:string,is_visible:bool}}
+ */
+function profile_validate_link(array $input): array
+{
+    $errors = [];
+
+    $label = th_clean((string) ($input['label'] ?? ''));
+    $url   = profile_normalize_url((string) ($input['url'] ?? ''));
+    $icon  = th_clean((string) ($input['icon'] ?? 'link'));
+
+    if ($label === '') {
+        $errors['label'] = 'Give the link a title, for example "My Store".';
+    } elseif (mb_strlen($label) > 80) {
+        $errors['label'] = 'Keep the title to 80 characters or fewer.';
+    }
+
+    if ($url === null) {
+        $errors['url'] = 'Enter a valid web address starting with https:// or http://.';
+    }
+
+    if (!profile_link_icon_is_valid($icon)) {
+        $icon = 'link';
+    }
+
+    return [$errors, [
+        'label'      => mb_substr($label, 0, 80),
+        'url'        => (string) $url,
+        'icon'       => $icon,
+        'is_visible' => !empty($input['is_visible']),
+    ]];
+}
+
+/**
+ * Apply an explicit order (array of link ids) to a profile's user links.
+ * Ids that do not belong to the profile are ignored.
+ *
+ * @param array<int,mixed> $orderedIds
+ */
+function profile_links_reorder(int $profileId, array $orderedIds): void
+{
+    $owned = [];
+    foreach (profile_custom_links($profileId) as $link) {
+        $owned[(int) $link['id']] = true;
+    }
+
+    $position = 0;
+    $seen     = [];
+    foreach ($orderedIds as $rawId) {
+        $id = (int) $rawId;
+        if ($id <= 0 || !isset($owned[$id]) || isset($seen[$id])) {
+            continue;
+        }
+        $seen[$id] = true;
+        profile_link_set_position($id, $profileId, $position++);
+    }
+
+    // Anything not listed keeps a stable spot at the end.
+    foreach (array_keys($owned) as $id) {
+        if (!isset($seen[$id])) {
+            profile_link_set_position($id, $profileId, $position++);
+        }
+    }
+}
+
+/**
+ * Move one link one step up or down by swapping it with its neighbour.
+ * $direction is 'up' or 'down'.
+ */
+function profile_link_move(int $profileId, int $linkId, string $direction): bool
+{
+    $links = profile_custom_links($profileId);
+    $ids   = array_map(static fn (array $l): int => (int) $l['id'], $links);
+    $index = array_search($linkId, $ids, true);
+
+    if ($index === false) {
+        return false;
+    }
+
+    $target = $direction === 'up' ? $index - 1 : $index + 1;
+    if ($target < 0 || $target >= count($ids)) {
+        return false;
+    }
+
+    [$ids[$index], $ids[$target]] = [$ids[$target], $ids[$index]];
+    profile_links_reorder($profileId, $ids);
+
+    return true;
 }

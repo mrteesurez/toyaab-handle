@@ -56,6 +56,14 @@ th_post('/dashboard/profile', 'dashboard_profile_update');
 th_post('/dashboard/profile/image', 'dashboard_profile_image_upload');
 th_post('/dashboard/profile/image/remove', 'dashboard_profile_image_remove');
 
+// Profile links manager (Phase 6.1).
+th_get('/dashboard/links', 'dashboard_links');
+th_post('/dashboard/links', 'dashboard_link_add');
+th_post('/dashboard/links/update', 'dashboard_link_update');
+th_post('/dashboard/links/delete', 'dashboard_link_delete');
+th_post('/dashboard/links/toggle', 'dashboard_link_toggle');
+th_post('/dashboard/links/move', 'dashboard_link_move');
+
 // Uploaded images live outside the web root and are streamed from here.
 th_get('/media/(avatars|covers)/([A-Za-z0-9_]+\\.(?:jpg|jpeg|png|gif|webp))', 'media_show');
 

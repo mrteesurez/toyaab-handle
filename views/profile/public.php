@@ -99,7 +99,8 @@
     <?php if ($custom !== []): ?>
         <div class="identity-links">
             <?php foreach ($custom as $link): ?>
-                <a class="identity-link" href="<?= e($link['url']) ?>" rel="noopener" target="_blank">
+                <a class="identity-link" href="<?= e($link['url']) ?>" rel="noopener nofollow" target="_blank">
+                    <span class="identity-link-glyph" aria-hidden="true"><?= $link['glyph'] ?></span>
                     <span class="identity-link-label"><?= e($link['label']) ?></span>
                     <span class="identity-link-host"><?= e($link['host']) ?></span>
                 </a>

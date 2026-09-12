@@ -3,6 +3,7 @@
 $dashNav = [
     'overview' => ['/dashboard', 'Overview'],
     'profile'  => ['/dashboard/profile', 'Edit profile'],
+    'links'    => ['/dashboard/links', 'Profile links'],
     'handle'   => ['/dashboard/handle', 'Handle settings'],
     'account'  => ['/dashboard/account', 'Account settings'],
 ];

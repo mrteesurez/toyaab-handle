@@ -320,6 +320,29 @@ opt-in, and a stored profile completion percentage.
 - Responsive layout for mobile, tablet and desktop; Toyaab-branded card
   design reusing the existing design tokens.
 
+## Phase 6.1 - Profile Links (completed 2026-09-11)
+
+- New Links manager at `/dashboard/links`: add, edit, delete, reorder
+  (one-step up/down) and enable/disable any number of links (max 50).
+- Each link carries a title, URL, optional icon (text glyph, no icon font)
+  a visibility switch and an explicit display order.
+- Migration `004_profile_links.sql` adds `is_social` to `profile_links`, so
+  fixed social platform rows (Phase 4 editor) and free-form user links live
+  side by side; legacy `custom` rows are backfilled as normal links.
+- Data layer: every link query is prepared and scoped by `profile_id`, so a
+  user can never read or change another user's links by guessing an id.
+- URL safety: `profile_normalize_url()` strips control characters and
+  zero-width tricks, blocks `javascript:`, `data:`, `vbscript:`, `file:`,
+  `blob:` and other non-web schemes, and only stores `http`/`https`. Stored
+  URLs are re-validated at render time, so nothing unsafe can survive in data.
+- Stored XSS prevented by escaping every label and URL with `e()`; public
+  links use `rel="noopener nofollow" target="_blank"`.
+- Public profile renders enabled links as clean, mobile-first cards with the
+  chosen glyph, title and host. Hidden links never render.
+- Works fully without JavaScript (plain POST forms) for low-bandwidth users.
+- Structure is ready for later phases: click counting (`click_count` already
+  exists) and drag-and-drop reordering can be layered on the same endpoints.
+
 ## Security Notes
 
 - PDO prepared statements only; `PDO::ATTR_EMULATE_PREPARES = false`.
@@ -375,4 +398,5 @@ opt-in, and a stored profile completion percentage.
 | 2026-08-22 | `b59e146` | Docs: record Phase 3.1 commit hash |
 | 2026-09-08 | `8dd8a26` | Phase 3.2: user handle dashboard |
 | 2026-09-08 | `8b77790` | Phase 4: profile creation and editing |
-| 2026-09-10 | `pending` | Phase 5.1: public profile page |
+| 2026-09-10 | `4174fc8` | Phase 5.1: public profile page |
+| 2026-09-11 | `PENDING_HASH` | Phase 6.1: profile links manager |

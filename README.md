@@ -40,8 +40,8 @@ A handle such as `@toheeb` represents a person:
 | Handle claiming and username system | Phase 3.1 - done |
 | User handle dashboard | Phase 3.2 - done |
 | Profile creation and editing | Phase 4 - planned |
-| Public profile pages | Phase 5 - planned |
-| Profile links and customization | Phase 6 - planned |
+| Public profile pages | Phase 5 - done |
+| Profile links and customization | Phase 6.1 - done (links manager) |
 | Handle search and discovery | Phase 7 - planned |
 | Public API | Phase 8 - planned |
 | Security, privacy, abuse protection | Phase 9 - planned |
@@ -130,7 +130,8 @@ Open <http://localhost:8000>. Useful routes:
 - `/claim` claim your unique handle (authenticated)
 - `/dashboard/profile`, `/dashboard/handle`, `/dashboard/account` dashboard sections
 - `/api/handle/check?username=toheeb` JSON availability check
-- `/@yourname` public handle placeholder (real data in Phase 5)
+- `/@yourname` public profile page
+- `/dashboard/links` add, edit, reorder, hide and delete profile links
 - `/health` JSON health check (PHP version + database reachability)
 
 ## Database setup

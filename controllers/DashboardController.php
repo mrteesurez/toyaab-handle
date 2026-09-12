@@ -163,3 +163,118 @@ function dashboard_profile_image_remove(): void
     th_flash('success', $kind === 'cover' ? 'Cover image removed.' : 'Profile photo removed.');
     th_redirect('/dashboard/profile');
 }
+
+// -------------------------------------------------- Phase 6.1: links -------
+
+/** GET /dashboard/links - the link manager. */
+function dashboard_links(): void
+{
+    $context   = dashboard_context();
+    $profileId = (int) ($context['profile']['id'] ?? 0);
+
+    th_view('dashboard/links', $context + [
+        'title'        => 'Profile links - Toyaab Handle',
+        'description'  => 'Add, edit, reorder and hide the links shown on your Toyaab Handle profile.',
+        'active'       => 'links',
+        'customLinks'  => $profileId > 0 ? profile_custom_links($profileId) : [],
+        'linkIcons'    => profile_link_icons(),
+        'editingId'    => isset($_GET['edit']) ? (int) $_GET['edit'] : 0,
+    ]);
+}
+
+/** POST /dashboard/links - add a link. */
+function dashboard_link_add(): void
+{
+    [, $profile] = dashboard_editable_profile();
+
+    [$errors, $data] = profile_validate_link($_POST);
+
+    if ($errors !== []) {
+        th_flash_input($_POST);
+        th_flash_errors($errors);
+        th_flash('error', 'Please fix the highlighted fields and try again.');
+        th_redirect('/dashboard/links');
+    }
+
+    if (profile_custom_link_count((int) $profile['id']) >= 50) {
+        th_flash('error', 'You have reached the maximum of 50 links.');
+        th_redirect('/dashboard/links');
+    }
+
+    profile_link_create((int) $profile['id'], $data['label'], $data['url'], $data['icon'], $data['is_visible']);
+
+    th_clear_old();
+    th_flash('success', 'Link added.');
+    th_redirect('/dashboard/links');
+}
+
+/** POST /dashboard/links/update - edit an existing link. */
+function dashboard_link_update(): void
+{
+    [, $profile] = dashboard_editable_profile();
+
+    $linkId = (int) ($_POST['id'] ?? 0);
+    $link   = profile_link_find($linkId, (int) $profile['id']);
+
+    if ($link === null) {
+        th_flash('error', 'That link could not be found.');
+        th_redirect('/dashboard/links');
+    }
+
+    [$errors, $data] = profile_validate_link($_POST);
+
+    if ($errors !== []) {
+        th_flash_input($_POST);
+        th_flash_errors($errors);
+        th_flash('error', 'Please fix the highlighted fields and try again.');
+        th_redirect('/dashboard/links?edit=' . $linkId);
+    }
+
+    profile_link_edit($linkId, (int) $profile['id'], $data['label'], $data['url'], $data['icon'], $data['is_visible']);
+
+    th_clear_old();
+    th_flash('success', 'Link updated.');
+    th_redirect('/dashboard/links');
+}
+
+/** POST /dashboard/links/delete */
+function dashboard_link_delete(): void
+{
+    [, $profile] = dashboard_editable_profile();
+
+    profile_link_remove((int) ($_POST['id'] ?? 0), (int) $profile['id']);
+
+    th_flash('success', 'Link deleted.');
+    th_redirect('/dashboard/links');
+}
+
+/** POST /dashboard/links/toggle - show or hide a link. */
+function dashboard_link_toggle(): void
+{
+    [, $profile] = dashboard_editable_profile();
+
+    $linkId = (int) ($_POST['id'] ?? 0);
+    $link   = profile_link_find($linkId, (int) $profile['id']);
+
+    if ($link === null) {
+        th_flash('error', 'That link could not be found.');
+        th_redirect('/dashboard/links');
+    }
+
+    $visible = empty($link['is_visible']);
+    profile_link_set_visible($linkId, (int) $profile['id'], $visible);
+
+    th_flash('success', $visible ? 'Link is now visible.' : 'Link is now hidden.');
+    th_redirect('/dashboard/links');
+}
+
+/** POST /dashboard/links/move - one step up or down. */
+function dashboard_link_move(): void
+{
+    [, $profile] = dashboard_editable_profile();
+
+    $direction = ($_POST['direction'] ?? 'up') === 'down' ? 'down' : 'up';
+    profile_link_move((int) $profile['id'], (int) ($_POST['id'] ?? 0), $direction);
+
+    th_redirect('/dashboard/links');
+}

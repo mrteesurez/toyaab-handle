@@ -99,7 +99,8 @@ CREATE TABLE `profile_links` (
     `profile_id` BIGINT UNSIGNED NOT NULL,
     `label`      VARCHAR(80)     NOT NULL,
     `url`        VARCHAR(500)    NOT NULL,
-    `icon`       VARCHAR(40)     NULL DEFAULT NULL,
+    `icon`       VARCHAR(40)     NULL DEFAULT NULL COMMENT 'platform key or link icon key',
+    `is_social`  TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '1 = fixed social platform row, 0 = user created link',
     `position`   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
     `is_visible` TINYINT(1)      NOT NULL DEFAULT 1,
     `click_count` BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -107,6 +108,7 @@ CREATE TABLE `profile_links` (
     `updated_at` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     KEY `idx_links_profile_order` (`profile_id`, `position`),
+    KEY `idx_links_profile_kind` (`profile_id`, `is_social`, `position`),
     CONSTRAINT `fk_links_profile` FOREIGN KEY (`profile_id`) REFERENCES `profiles` (`id`)
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

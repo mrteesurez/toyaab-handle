@@ -92,11 +92,17 @@ function profile_store_completion(int $profileId, int $percent): void
 }
 
 // ---------------------------------------------------------------- links -----
+//
+// `profile_links` holds two kinds of row, separated by `is_social`:
+//   is_social = 1  fixed social platform rows written by the profile editor
+//   is_social = 0  free-form links the user manages in the Links screen
+// Every statement below is prepared and scoped by profile_id, so one user can
+// never read or change another user's links by guessing an id.
 
 function profile_links(int $profileId): array
 {
     return th_fetch_all(
-        'SELECT * FROM profile_links WHERE profile_id = ? ORDER BY position ASC, id ASC',
+        'SELECT * FROM profile_links WHERE profile_id = ? ORDER BY is_social ASC, position ASC, id ASC',
         [$profileId]
     );
 }
@@ -105,7 +111,12 @@ function profile_links(int $profileId): array
 function profile_links_by_platform(int $profileId): array
 {
     $byPlatform = [];
-    foreach (profile_links($profileId) as $link) {
+    $rows       = th_fetch_all(
+        'SELECT * FROM profile_links WHERE profile_id = ? AND is_social = 1 ORDER BY position ASC, id ASC',
+        [$profileId]
+    );
+
+    foreach ($rows as $link) {
         $key = (string) ($link['icon'] ?? '');
         if ($key !== '') {
             $byPlatform[$key] = $link;
@@ -115,6 +126,18 @@ function profile_links_by_platform(int $profileId): array
     return $byPlatform;
 }
 
+/** User managed links, newest ordering first by position. */
+function profile_custom_links(int $profileId, bool $visibleOnly = false): array
+{
+    $sql = 'SELECT * FROM profile_links WHERE profile_id = ? AND is_social = 0';
+    if ($visibleOnly) {
+        $sql .= ' AND is_visible = 1';
+    }
+    $sql .= ' ORDER BY position ASC, id ASC';
+
+    return th_fetch_all($sql, [$profileId]);
+}
+
 function profile_link_count(int $profileId): int
 {
     $row = th_fetch('SELECT COUNT(*) AS total FROM profile_links WHERE profile_id = ?', [$profileId]);
@@ -122,10 +145,83 @@ function profile_link_count(int $profileId): int
     return (int) ($row['total'] ?? 0);
 }
 
+function profile_custom_link_count(int $profileId): int
+{
+    $row = th_fetch(
+        'SELECT COUNT(*) AS total FROM profile_links WHERE profile_id = ? AND is_social = 0',
+        [$profileId]
+    );
+
+    return (int) ($row['total'] ?? 0);
+}
+
+/** A single user managed link, or null when it is missing or not theirs. */
+function profile_link_find(int $linkId, int $profileId): ?array
+{
+    return th_fetch(
+        'SELECT * FROM profile_links WHERE id = ? AND profile_id = ? AND is_social = 0',
+        [$linkId, $profileId]
+    );
+}
+
+/** Append a new user link at the end of the list. Returns the new id. */
+function profile_link_create(int $profileId, string $label, string $url, ?string $icon, bool $visible = true): int
+{
+    $row      = th_fetch(
+        'SELECT COALESCE(MAX(position), -1) AS top FROM profile_links WHERE profile_id = ? AND is_social = 0',
+        [$profileId]
+    );
+    $position = ((int) ($row['top'] ?? -1)) + 1;
+
+    th_query(
+        'INSERT INTO profile_links (profile_id, label, url, icon, is_social, position, is_visible)
+         VALUES (?, ?, ?, ?, 0, ?, ?)',
+        [$profileId, $label, $url, $icon, $position, $visible ? 1 : 0]
+    );
+
+    return (int) th_db()->lastInsertId();
+}
+
+function profile_link_edit(int $linkId, int $profileId, string $label, string $url, ?string $icon, bool $visible): void
+{
+    th_query(
+        'UPDATE profile_links SET label = ?, url = ?, icon = ?, is_visible = ?
+          WHERE id = ? AND profile_id = ? AND is_social = 0',
+        [$label, $url, $icon, $visible ? 1 : 0, $linkId, $profileId]
+    );
+}
+
+function profile_link_remove(int $linkId, int $profileId): void
+{
+    th_query(
+        'DELETE FROM profile_links WHERE id = ? AND profile_id = ? AND is_social = 0',
+        [$linkId, $profileId]
+    );
+}
+
+function profile_link_set_visible(int $linkId, int $profileId, bool $visible): void
+{
+    th_query(
+        'UPDATE profile_links SET is_visible = ? WHERE id = ? AND profile_id = ? AND is_social = 0',
+        [$visible ? 1 : 0, $linkId, $profileId]
+    );
+}
+
+/** Write an explicit position for one user link. */
+function profile_link_set_position(int $linkId, int $profileId, int $position): void
+{
+    th_query(
+        'UPDATE profile_links SET position = ? WHERE id = ? AND profile_id = ? AND is_social = 0',
+        [$position, $linkId, $profileId]
+    );
+}
+
+// ------------------------------------------------- social links (Phase 4) ---
+
 function profile_link_save(int $profileId, string $platform, string $label, string $url, int $position): void
 {
     $existing = th_fetch(
-        'SELECT id FROM profile_links WHERE profile_id = ? AND icon = ?',
+        'SELECT id FROM profile_links WHERE profile_id = ? AND icon = ? AND is_social = 1',
         [$profileId, $platform]
     );
 
@@ -139,15 +235,20 @@ function profile_link_save(int $profileId, string $platform, string $label, stri
     }
 
     th_query(
-        'INSERT INTO profile_links (profile_id, label, url, icon, position) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO profile_links (profile_id, label, url, icon, is_social, position)
+         VALUES (?, ?, ?, ?, 1, ?)',
         [$profileId, $label, $url, $platform, $position]
     );
 }
 
 function profile_link_delete(int $profileId, string $platform): void
 {
-    th_query('DELETE FROM profile_links WHERE profile_id = ? AND icon = ?', [$profileId, $platform]);
+    th_query(
+        'DELETE FROM profile_links WHERE profile_id = ? AND icon = ? AND is_social = 1',
+        [$profileId, $platform]
+    );
 }
+
 
 // ------------------------------------------------------- public profile -----
 
