@@ -399,4 +399,4 @@ opt-in, and a stored profile completion percentage.
 | 2026-09-08 | `8dd8a26` | Phase 3.2: user handle dashboard |
 | 2026-09-08 | `8b77790` | Phase 4: profile creation and editing |
 | 2026-09-10 | `4174fc8` | Phase 5.1: public profile page |
-| 2026-09-11 | `PENDING_HASH` | Phase 6.1: profile links manager |
+| 2026-09-11 | `2718be6` | Phase 6.1: profile links manager |
