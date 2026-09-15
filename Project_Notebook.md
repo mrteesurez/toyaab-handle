@@ -434,4 +434,5 @@ reach a public profile.
 | 2026-09-08 | `8b77790` | Phase 4: profile creation and editing |
 | 2026-09-10 | `4174fc8` | Phase 5.1: public profile page |
 | 2026-09-11 | `2718be6` | Phase 6.1: profile links manager |
-| 2026-09-15 | `PENDING_HASH` | Phase 6.2: basic profile customization |
+| 2026-09-15 | `6819503` | Phase 6.2: basic profile customization |
+| 2026-09-15 | `DOCS_HASH` | Docs: record Phase 6.2 commit hash |
