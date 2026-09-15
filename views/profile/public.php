@@ -5,7 +5,9 @@
  * Identity only - no posts, comments, likes or follower counts by design.
  */
 ?>
-<section class="identity" aria-label="Profile of <?= e($view['display_name']) ?>">
+<?php /* Phase 6.2: preset keys only, mapped to predefined classes server-side. */ ?>
+<section class="identity <?= e($view['style_class'] ?? 'theme-default') ?>"
+         aria-label="Profile of <?= e($view['display_name']) ?>">
 
     <div class="identity-cover<?= $view['cover_url'] === null ? ' is-empty' : '' ?>">
         <?php if ($view['cover_url'] !== null): ?>

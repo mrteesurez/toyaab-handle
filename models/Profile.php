@@ -23,6 +23,13 @@ const TH_PROFILE_FIELDS = [
     'show_phone',
     'visibility',
     'is_indexable',
+    // Phase 6.2 customization presets (whitelisted keys only).
+    'theme',
+    'background_style',
+    'button_style',
+    'text_align',
+    'avatar_shape',
+    'card_style',
 ];
 
 function profile_find_by_user(int $userId): ?array

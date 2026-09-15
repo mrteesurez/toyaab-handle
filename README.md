@@ -39,9 +39,9 @@ A handle such as `@toheeb` represents a person:
 | Database and authentication | Phase 2 - done |
 | Handle claiming and username system | Phase 3.1 - done |
 | User handle dashboard | Phase 3.2 - done |
-| Profile creation and editing | Phase 4 - planned |
+| Profile creation and editing | Phase 4 - done |
 | Public profile pages | Phase 5 - done |
-| Profile links and customization | Phase 6.1 - done (links manager) |
+| Profile links and customization | Phase 6.1 - done (links manager) · Phase 6.2 - done (customization) |
 | Handle search and discovery | Phase 7 - planned |
 | Public API | Phase 8 - planned |
 | Security, privacy, abuse protection | Phase 9 - planned |

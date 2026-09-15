@@ -278,3 +278,33 @@ function dashboard_link_move(): void
 
     th_redirect('/dashboard/links');
 }
+
+// ------------------------------------- Phase 6.2: profile customization -----
+
+/** GET /dashboard/customize - pick a theme and the style presets. */
+function dashboard_customize(): void
+{
+    $context = dashboard_context();
+
+    th_view('dashboard/customize', $context + [
+        'title'        => 'Customize profile - Toyaab Handle',
+        'description'  => 'Choose a theme, background, button style, alignment, image shape and link card style.',
+        'active'       => 'customize',
+        'themes'       => profile_themes(),
+        'styleOptions' => profile_style_options(),
+        'appearance'   => profile_appearance($context['profile']),
+    ]);
+}
+
+/** POST /dashboard/customize - store the chosen presets. */
+function dashboard_customize_update(): void
+{
+    [$user, $profile] = dashboard_editable_profile();
+
+    // Only whitelisted preset keys survive validation, so nothing a user types
+    // can ever reach the public page as markup or styling.
+    profile_save_details($user, $profile, profile_validate_appearance($_POST));
+
+    th_flash('success', 'Your profile style has been saved.');
+    th_redirect('/dashboard/customize');
+}

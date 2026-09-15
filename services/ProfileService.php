@@ -446,6 +446,9 @@ function profile_public_view(array $record): array
         'avatar_url'   => profile_avatar_url($record),
         'cover_url'    => profile_cover_url($record),
         'unlisted'     => ($record['visibility'] ?? 'public') === 'unlisted',
+        // Phase 6.2: preset keys turned into predefined CSS classes.
+        'appearance'   => profile_appearance($record),
+        'style_class'  => profile_appearance_classes($record),
     ];
 }
 
@@ -580,4 +583,135 @@ function profile_link_move(int $profileId, int $linkId, string $direction): bool
     profile_links_reorder($profileId, $ids);
 
     return true;
+}
+
+// -------------------------------------- Phase 6.2: profile customization ----
+//
+// Customization is deliberately a short list of presets. Users pick a key and
+// nothing else: no colour pickers, no custom CSS, no HTML. Every key below is
+// validated against these whitelists before it is stored, and the public page
+// only ever turns a key into a predefined CSS class. That keeps the styling
+// system safe, consistent and cheap to render on slow connections.
+
+/** @return array<string,array{0:string,1:string}> key => [name, description] */
+function profile_themes(): array
+{
+    return [
+        'default'      => ['Toyaab Default', 'The familiar Toyaab look - warm, friendly and readable.'],
+        'clean'        => ['Clean',          'Plenty of white space and quiet typography.'],
+        'professional' => ['Professional',   'Calm navy tones for work and business profiles.'],
+        'creator'      => ['Creator',        'Bolder accents for artists, makers and personalities.'],
+        'dark'         => ['Dark',           'Low-light palette that is easy on the eyes.'],
+    ];
+}
+
+/**
+ * The remaining style presets.
+ *
+ * @return array<string,array{label:string,options:array<string,string>,default:string}>
+ */
+function profile_style_options(): array
+{
+    return [
+        'background_style' => [
+            'label'   => 'Background style',
+            'default' => 'plain',
+            'options' => [
+                'plain'    => 'Plain',
+                'soft'     => 'Soft tint',
+                'gradient' => 'Gradient',
+                'dots'     => 'Subtle pattern',
+            ],
+        ],
+        'button_style' => [
+            'label'   => 'Button style',
+            'default' => 'rounded',
+            'options' => [
+                'rounded' => 'Rounded',
+                'pill'    => 'Pill',
+                'square'  => 'Square',
+                'outline' => 'Outline',
+            ],
+        ],
+        'text_align' => [
+            'label'   => 'Text alignment',
+            'default' => 'left',
+            'options' => [
+                'left'   => 'Left aligned',
+                'center' => 'Centered',
+            ],
+        ],
+        'avatar_shape' => [
+            'label'   => 'Profile image shape',
+            'default' => 'circle',
+            'options' => [
+                'circle'  => 'Circle',
+                'rounded' => 'Rounded square',
+                'square'  => 'Square',
+            ],
+        ],
+        'card_style' => [
+            'label'   => 'Link card style',
+            'default' => 'flat',
+            'options' => [
+                'flat'     => 'Flat',
+                'outline'  => 'Outlined',
+                'elevated' => 'Elevated',
+            ],
+        ],
+    ];
+}
+
+/**
+ * Validate a customization submission. Unknown or missing values silently fall
+ * back to the preset default, so a tampered form can never store a stray class.
+ *
+ * @param array<string,mixed> $input
+ * @return array<string,string>
+ */
+function profile_validate_appearance(array $input): array
+{
+    $theme = th_clean((string) ($input['theme'] ?? 'default'));
+    if (!isset(profile_themes()[$theme])) {
+        $theme = 'default';
+    }
+
+    $data = ['theme' => $theme];
+
+    foreach (profile_style_options() as $column => $spec) {
+        $value = th_clean((string) ($input[$column] ?? ''));
+        $data[$column] = isset($spec['options'][$value]) ? $value : $spec['default'];
+    }
+
+    return $data;
+}
+
+/** The stored (or default) preset keys for a profile. @return array<string,string> */
+function profile_appearance(?array $profile): array
+{
+    $profile ??= [];
+    $theme     = (string) ($profile['theme'] ?? 'default');
+    $values    = ['theme' => isset(profile_themes()[$theme]) ? $theme : 'default'];
+
+    foreach (profile_style_options() as $column => $spec) {
+        $value           = (string) ($profile[$column] ?? '');
+        $values[$column] = isset($spec['options'][$value]) ? $value : $spec['default'];
+    }
+
+    return $values;
+}
+
+/** Predefined CSS classes for a profile's presets - never raw user input. */
+function profile_appearance_classes(?array $profile): string
+{
+    $a = profile_appearance($profile);
+
+    return implode(' ', [
+        'theme-' . $a['theme'],
+        'bg-' . $a['background_style'],
+        'btns-' . $a['button_style'],
+        'align-' . $a['text_align'],
+        'avatar-' . $a['avatar_shape'],
+        'cards-' . $a['card_style'],
+    ]);
 }

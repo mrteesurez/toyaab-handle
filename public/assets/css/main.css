@@ -506,3 +506,176 @@ code {
 .identity-link-glyph { font-size: 1.15rem; }
 .identity-link-label { font-weight: 600; flex: 1; }
 .identity-link-host { font-size: .8rem; color: #6b7280; }
+
+/* =========================================================================
+   Phase 6.2 - profile customization presets
+   Each preset is a fixed class written by the server from a whitelisted key.
+   No user supplied colour, CSS or markup ever reaches this file.
+   ========================================================================= */
+
+.identity {
+    --p-ink: var(--ink);
+    --p-soft: var(--ink-soft);
+    --p-card: #ffffff;
+    --p-line: var(--line);
+    --p-accent: var(--brand);
+    --p-accent-ink: #ffffff;
+    --p-page: transparent;
+    --p-radius: 14px;
+    color: var(--p-ink);
+    background: var(--p-page);
+    padding-bottom: 1.5rem;
+}
+
+/* ---------------------------------------------------------------- themes - */
+.identity.theme-default { --p-accent: #0f6f5c; --p-accent-ink: #fff; }
+.identity.theme-clean {
+    --p-accent: #111827; --p-accent-ink: #fff;
+    --p-line: #ececf1; --p-soft: #6b7280;
+}
+.identity.theme-professional {
+    --p-accent: #1d3a8a; --p-accent-ink: #fff;
+    --p-ink: #16233f; --p-soft: #55658a; --p-line: #dde3f2;
+}
+.identity.theme-creator {
+    --p-accent: #d9482b; --p-accent-ink: #fff;
+    --p-ink: #221615; --p-soft: #7a5b55; --p-line: #f3ded7;
+}
+.identity.theme-dark {
+    --p-accent: #4fd1a5; --p-accent-ink: #06251d;
+    --p-ink: #e8eef5; --p-soft: #9fb0c4;
+    --p-card: #151a23; --p-line: #2a3340;
+}
+.identity.theme-dark a { color: var(--p-accent); }
+
+/* ----------------------------------------------------------- backgrounds - */
+.identity.bg-plain { --p-page: transparent; }
+.identity.bg-soft { --p-page: color-mix(in srgb, var(--p-accent) 8%, #ffffff); }
+.identity.theme-dark.bg-soft { --p-page: #0f141b; }
+.identity.bg-gradient {
+    background: linear-gradient(180deg,
+        color-mix(in srgb, var(--p-accent) 18%, #ffffff) 0%,
+        transparent 55%);
+}
+.identity.theme-dark.bg-gradient {
+    background: linear-gradient(180deg, #1b2530 0%, #0f141b 60%);
+}
+.identity.bg-dots {
+    background-color: var(--p-page);
+    background-image: radial-gradient(color-mix(in srgb, var(--p-accent) 22%, transparent) 1px, transparent 1px);
+    background-size: 14px 14px;
+}
+
+/* ----------------------------------------------------- text and elements - */
+.identity.align-center .identity-card,
+.identity.align-center .identity-meta,
+.identity.align-center .identity-social { text-align: center; }
+.identity.align-center .identity-meta,
+.identity.align-center .identity-social { justify-content: center; }
+.identity.align-center .identity-head { justify-content: center; }
+
+.identity.avatar-circle .identity-avatar { border-radius: 50%; }
+.identity.avatar-rounded .identity-avatar { border-radius: 18px; }
+.identity.avatar-square .identity-avatar { border-radius: 2px; }
+
+.identity .btn,
+.identity .social-chip { border-radius: var(--p-radius); }
+.identity.btns-rounded { --p-radius: 12px; }
+.identity.btns-pill { --p-radius: 999px; }
+.identity.btns-square { --p-radius: 3px; }
+.identity.btns-outline { --p-radius: 12px; }
+.identity.btns-outline .social-chip {
+    background: transparent;
+    border: 1px solid var(--p-accent);
+    color: var(--p-accent);
+}
+
+.identity .identity-link {
+    border-radius: var(--p-radius);
+    background: var(--p-card);
+    border: 1px solid var(--p-line);
+    color: var(--p-ink);
+}
+.identity.cards-flat .identity-link { border-color: transparent; background: color-mix(in srgb, var(--p-accent) 7%, var(--p-card)); box-shadow: none; }
+.identity.cards-outline .identity-link { background: transparent; border: 1px solid var(--p-line); box-shadow: none; }
+.identity.cards-elevated .identity-link { box-shadow: 0 8px 22px rgba(16, 24, 40, .10); }
+.identity.align-center .identity-link { justify-content: center; }
+
+/* ---------------------------------------------- dashboard customize screen */
+.theme-grid, .style-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: .6rem;
+    grid-template-columns: 1fr;
+}
+.style-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.theme-option, .style-option {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: .7rem .8rem;
+    cursor: pointer;
+}
+.theme-option.is-active, .style-option.is-active,
+.theme-option:focus-within, .style-option:focus-within {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 2px var(--brand-soft);
+}
+.theme-option input, .style-option input { margin-right: .5rem; }
+.theme-name { font-weight: 600; }
+.theme-note { display: block; font-size: .85rem; }
+.theme-swatch {
+    display: inline-block;
+    width: 100%;
+    height: 26px;
+    border-radius: 8px;
+    margin-bottom: .45rem;
+    background: linear-gradient(90deg, var(--p-accent, #0f6f5c) 0 33%, #ffffff 33% 66%, #e3e8f0 66% 100%);
+    border: 1px solid var(--line);
+}
+.theme-option.theme-default .theme-swatch { --p-accent: #0f6f5c; }
+.theme-option.theme-clean .theme-swatch { --p-accent: #111827; }
+.theme-option.theme-professional .theme-swatch { --p-accent: #1d3a8a; }
+.theme-option.theme-creator .theme-swatch { --p-accent: #d9482b; }
+.theme-option.theme-dark .theme-swatch {
+    background: linear-gradient(90deg, #4fd1a5 0 33%, #151a23 33% 66%, #2a3340 66% 100%);
+}
+
+.style-preview {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.1rem;
+}
+.style-preview-inner { display: grid; gap: .45rem; justify-items: start; }
+.style-preview.align-center .style-preview-inner { justify-items: center; text-align: center; }
+.style-preview-avatar {
+    width: 56px; height: 56px;
+    display: grid; place-items: center;
+    font-weight: 700;
+    background: var(--p-accent, var(--brand));
+    color: var(--p-accent-ink, #fff);
+}
+.style-preview-name { font-weight: 700; margin: 0; }
+.style-preview-handle { margin: 0; color: var(--p-soft, var(--ink-soft)); }
+.style-preview-btn, .style-preview-card {
+    display: inline-block;
+    padding: .5rem .9rem;
+    background: var(--p-accent, var(--brand));
+    color: var(--p-accent-ink, #fff);
+    border-radius: var(--p-radius, 12px);
+    font-size: .9rem;
+}
+.style-preview-card {
+    background: var(--p-card, #fff);
+    color: var(--p-ink, var(--ink));
+    border: 1px solid var(--p-line, var(--line));
+    width: 100%;
+}
+
+@media (min-width: 640px) {
+    .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .style-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

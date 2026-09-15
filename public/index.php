@@ -64,6 +64,10 @@ th_post('/dashboard/links/delete', 'dashboard_link_delete');
 th_post('/dashboard/links/toggle', 'dashboard_link_toggle');
 th_post('/dashboard/links/move', 'dashboard_link_move');
 
+// Profile customization (Phase 6.2).
+th_get('/dashboard/customize', 'dashboard_customize');
+th_post('/dashboard/customize', 'dashboard_customize_update');
+
 // Uploaded images live outside the web root and are streamed from here.
 th_get('/media/(avatars|covers)/([A-Za-z0-9_]+\\.(?:jpg|jpeg|png|gif|webp))', 'media_show');
 

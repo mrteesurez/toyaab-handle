@@ -17,9 +17,10 @@ Toyaab Account.
 - **Phase 2 (Database architecture and authentication system): COMPLETE**
 - **Phase 3.1 (Handle claiming system): COMPLETE**
 - **Phase 3.2 (User handle dashboard): COMPLETE**
+- **Phase 6.2 (Basic profile customization): COMPLETE**
 - Application runs with no PHP errors; auth pages render without a database and
   operate fully once `.env` DB credentials are set.
-- Awaiting instruction to begin the next phase (profile creation and editing).
+- Awaiting instruction to begin the next phase.
 
 ## Technology Stack
 
@@ -258,14 +259,16 @@ Connection layer (`th_db()`, `th_query()`, `th_fetch()`, `th_fetch_all()`) is re
 
 ## Current Phase
 
-None in progress. Phase 4 is complete; waiting for instruction to start Phase 5.
+None in progress. Phase 6.2 is complete; waiting for instruction to start the
+next phase.
 
 ## Latest Changes
 
-Phase 4 delivered: full profile creation and editing - identity and optional
-fields, nine social links, secure avatar/cover uploads with optimised copies
-served from outside the web root, public/unlisted visibility with a search
-opt-in, and a stored profile completion percentage.
+Phase 6.2 delivered: basic profile customization through a short list of safe
+presets — five themes, plus background, button, alignment, avatar shape and
+link card styles. Every preset is a whitelisted key validated server-side and
+mapped to predefined CSS classes, so no custom HTML, CSS or JavaScript can ever
+reach a public profile.
 
 ## Bug Fixes
 
@@ -343,6 +346,37 @@ opt-in, and a stored profile completion percentage.
 - Structure is ready for later phases: click counting (`click_count` already
   exists) and drag-and-drop reordering can be layered on the same endpoints.
 
+### Phase 6.2 - Basic Profile Customization
+
+- **Date:** 2026-09-15
+- **Goal:** let users personalize their public profile with a small set of
+  polished presets, without turning Toyaab Handle into a website builder.
+- **Database (migration `005_profile_appearance.sql`):** five preset columns on
+  `profiles` — `background_style`, `button_style`, `text_align`, `avatar_shape`,
+  `card_style` — alongside the existing `theme`. Every column stores a short
+  whitelisted key, never user-supplied HTML, CSS or colour values. Older rows
+  with a discontinued `theme` are clamped to `default`.
+- **Presets:** five themes (Toyaab Default, Clean, Professional, Creator, Dark),
+  four background styles (plain, soft tint, gradient, subtle pattern), four
+  button styles (rounded, pill, square, outline), two text alignments (left,
+  center), three avatar shapes (circle, rounded square, square) and three link
+  card styles (flat, outline, elevated).
+- **Security:** the form only submits preset keys;
+  `profile_validate_appearance()` re-checks every key against its whitelist
+  before storing, so a tampered form can never inject a stray class. The public
+  page maps keys to predefined CSS classes server-side — no custom HTML, CSS or
+  JavaScript is ever stored or rendered. Column writes stay behind the
+  `TH_PROFILE_FIELDS` whitelist.
+- **UI:** new Customize screen at `/dashboard/customize` with a live preview
+  that updates as presets are picked. Works without JavaScript (plain POST
+  forms with radio buttons). Added to the dashboard navigation.
+- **Public profile:** renders the chosen theme and style presets through
+  predefined CSS classes only; the page stays fast and accessible (system fonts,
+  no JS libraries, no extra requests).
+- **Routes:** `GET /dashboard/customize`, `POST /dashboard/customize` — both
+  behind `th_require_auth()` + CSRF.
+- **Testing:** `php -l` clean on all PHP files (PHP 8.4).
+
 ## Security Notes
 
 - PDO prepared statements only; `PDO::ATTR_EMULATE_PREPARES = false`.
@@ -400,3 +434,4 @@ opt-in, and a stored profile completion percentage.
 | 2026-09-08 | `8b77790` | Phase 4: profile creation and editing |
 | 2026-09-10 | `4174fc8` | Phase 5.1: public profile page |
 | 2026-09-11 | `2718be6` | Phase 6.1: profile links manager |
+| 2026-09-15 | `PENDING_HASH` | Phase 6.2: basic profile customization |
