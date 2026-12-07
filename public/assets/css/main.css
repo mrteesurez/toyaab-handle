@@ -61,7 +61,7 @@ code {
 }
 
 .brand-name { font-size: 1.05rem; letter-spacing: .2px; }
-.site-nav { display: flex; align-items: center; gap: 1rem; }
+.site-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; min-width: 0; }
 .site-nav a { text-decoration: none; font-weight: 600; }
 
 /* ------------------------------------------------------------------ main - */

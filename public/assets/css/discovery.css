@@ -1,0 +1,34 @@
+/* Discovery extends the existing global tokens; no framework or remote assets. */
+.discovery { max-width: 46rem; margin: 0 auto; }
+.discovery h1 { margin: 0 0 1.25rem; font-size: 2rem; line-height: 1.2; }
+.discovery-form label { display: block; font-weight: 600; margin-bottom: .5rem; }
+.discovery-input-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.discovery-input-row input {
+    flex: 1 1 12rem; min-width: 0; width: 100%;
+    padding: .7rem .8rem; border: 1px solid var(--line);
+    border-radius: 8px; font: inherit; background: var(--surface); color: var(--ink);
+}
+.discovery-input-row input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.discovery-state { margin: 2rem 0; border-top: 1px solid var(--line); padding-top: 1.5rem; }
+.discovery-state h2 { margin: 0 0 .4rem; font-size: 1.2rem; }
+.discovery-state p { margin: 0; color: var(--ink-soft); }
+.discovery-results { list-style: none; padding: 0; margin: 1.5rem 0 0; display: grid; gap: .8rem; }
+.discovery-result {
+    display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 1rem;
+    padding: 1rem; border: 1px solid var(--line); border-radius: 8px;
+    text-decoration: none; color: var(--ink); background: var(--surface);
+}
+.discovery-result:hover { border-color: var(--brand); background: var(--surface-alt); }
+.discovery-result:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.discovery-avatar {
+    width: 56px; height: 56px; border-radius: 50%; overflow: hidden;
+    display: grid; place-items: center; background: var(--brand-soft);
+    color: var(--brand-strong); font-size: 1.2rem; font-weight: 700;
+}
+.discovery-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.discovery-result-text { min-width: 0; overflow-wrap: anywhere; }
+.discovery-name { font-size: 1.05rem; font-weight: 700; }
+.discovery-verification { color: var(--brand-strong); font-size: .8rem; margin-left: .4rem; }
+.discovery-handle, .discovery-bio { display: block; color: var(--ink-soft); font-size: .93rem; }
+.discovery-bio { margin-top: .4rem; }
+.discovery-open { display: block; margin-top: .65rem; color: var(--brand-strong); font-size: .85rem; font-weight: 600; }

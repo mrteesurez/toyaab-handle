@@ -18,12 +18,17 @@ require_once TH_ROOT . '/controllers/DashboardController.php';
 require_once TH_ROOT . '/controllers/ProfileController.php';
 require_once TH_ROOT . '/controllers/HandleController.php';
 require_once TH_ROOT . '/controllers/MediaController.php';
+require_once TH_ROOT . '/controllers/DiscoveryController.php';
 
 th_security_headers();
 
 // ---------------------------------------------------------------- routes ----
 th_get('/', 'home_index');
 th_get('/health', 'home_health');
+
+// Public handle discovery (Phase 7.1).
+th_get('/search', 'discovery_page');
+th_get('/api/handles/search', 'discovery_api');
 
 // Authentication (Phase 2).
 th_get('/register', 'auth_register_page');

@@ -42,7 +42,7 @@ A handle such as `@toheeb` represents a person:
 | Profile creation and editing | Phase 4 - done |
 | Public profile pages | Phase 5 - done |
 | Profile links and customization | Phase 6.1 - done (links manager) · Phase 6.2 - done (customization) |
-| Handle search and discovery | Phase 7 - planned |
+| Handle search and discovery | Phase 7.1 - implemented; rate limiting deferred |
 | Public API | Phase 8 - planned |
 | Security, privacy, abuse protection | Phase 9 - planned |
 | SEO, performance, production optimization | Phase 10 - planned |
@@ -123,6 +123,8 @@ php -S localhost:8000 -t public
 Open <http://localhost:8000>. Useful routes:
 
 - `/` homepage
+- `/search?q=@toheeb` public-only handle discovery (works without JavaScript)
+- `/api/handles/search?q=toheeb` JSON discovery endpoint
 - `/register`, `/login`, `/logout` real authentication
 - `/forgot-password`, `/reset-password` password recovery
 - `/verify-email` email verification
@@ -145,9 +147,12 @@ Phase 2 requires MySQL. The fastest path on cPanel:
 3. Fill the `DB_*` values in `.env`.
 
 Working locally you can instead run `database/schema.sql` followed by the files
-in `database/migrations/` (`001_create_core_schema.sql`, then
-`002_handle_claiming.sql`). An existing Phase 2 database only needs migration
-002; a fresh import of `toyaab_handle.sql` already contains everything.
+in `database/migrations/` only if upgrading an older installation. A fresh
+`schema.sql` or `toyaab_handle.sql` import already includes migrations 001–005:
+do not run them again on a fresh import. Existing installations apply only
+the migrations missing from their current version, in numeric order.
+**Phase 7.1 adds no database migration.** Never reimport the fresh schema over
+an existing production database: it contains destructive DROP statements.
 
 ### Tables
 
@@ -205,8 +210,51 @@ GET /api/handle/check?username=toheeb
   "url":"https://handle.toyaab.com/@toheeb" }
 ```
 
-Phase 1 only exposes `/health`. API responses will be JSON, never include
-private fields, and will be rate limited.
+### Handle discovery (Phase 7.1)
+
+`GET /search?q=toheeb` renders results; `GET /api/handles/search?q=@toheeb`
+returns the same data as JSON:
+
+```json
+{
+  "status": "results",
+  "query": "toheeb",
+  "message": null,
+  "results": [{
+    "username": "Toheeb",
+    "display_name": "Toheeb Temitope",
+    "bio": "A short public bio.",
+    "avatar_url": null,
+    "verification": "email_verified",
+    "profile_url": "https://handle.toyaab.com/@toheeb"
+  }]
+}
+```
+
+- Accepts a single optional `@`, case-insensitive handle prefix, 3–30
+  ASCII letters/numbers/underscores, starting with a letter. No display-name
+  or bio search, wildcard queries, blank browsing, pagination or total counts.
+- At most 10 results, exact handle first, then alphabetical. `_` is literal.
+- Only active, non-deleted accounts with `visibility=public` appear; reserved
+  and malformed legacy handles are excluded. Private/unlisted handles return
+  the same `no_results` response as unknown handles.
+- `is_indexable` remains the separate future **external** Toyaab Search opt-in;
+  public profiles still appear in this site's internal discovery.
+- Returned fields are restricted to public identity; no IDs, contacts,
+  verification timestamps, credentials or private profile fields are returned.
+- Verification is the existing **email verified** status, not identity approval.
+- States: `empty`, `results`, `no_results` (200), `invalid` (422),
+  `unavailable` (503). Responses are `no-store` and `noindex, nofollow`.
+- Shared logic lives in `services/DiscoveryService.php`, with prepared SQL in
+  `models/Discovery.php` and HTML/JSON adapters in `DiscoveryController.php`.
+  Future Toyaab Search can reuse that service; no integration has been added.
+
+**Rate limiting is NOT implemented:** the owner explicitly deferred the proposed
+MySQL-backed limiter. Minimum query length and capped results reduce bulk
+enumeration but do not prevent repeated or distributed automated searches.
+Add an agreed server/edge limit before treating discovery as production-hardened.
+The existing availability endpoint and direct public profile pages remain
+unchanged; a future abuse-control phase should consider those entry points too.
 
 ## Security considerations
 
@@ -228,6 +276,29 @@ update `README.md` and `Project_Notebook.md` -> small, clear commit -> push ->
 verify the push.
 
 ## Current project status
+
+**Phase 7.1 implemented, request limiting pending** — public handle discovery
+at `/search` and `/api/handles/search`, with empty/no-results/error states,
+avatar/initials, display name, handle, short bio, email-verification status and
+public-profile links. Existing authentication, profiles and customization are
+preserved. Code delivery to GitHub does not deploy changes to cPanel.
+
+### Discovery tests
+
+Requirements: PHP 8.1+ with `pdo_mysql`, `mbstring`, `fileinfo`, plus a disposable
+MySQL/MariaDB database whose name ends in `_test`. Import `database/schema.sql`
+into that **test database only**, then configure its DB environment and run:
+
+```bash
+APP_ENV=test DB_NAME=toyaab_discovery_test php tests/discovery.test.php
+```
+
+The test command refuses non-test environments, uses synthetic fixtures inside
+a transaction, and rolls back all writes. It checks privacy/account status,
+input normalization, literal underscores, result limits, safe avatar paths,
+the narrow public response and immediate visibility changes. Fixtures can be
+explicitly seeded for isolated browser tests with `tests/discovery-fixtures.php`;
+that command is not transactional and must never be used on real user data.
 
 **Phase 3.2 complete** - the authenticated dashboard shows the avatar
 initials, display name, `@handle`, profile completion percentage with an

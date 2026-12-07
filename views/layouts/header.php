@@ -24,6 +24,9 @@
 <?php endif; ?>
     <link rel="icon" href="/assets/images/favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="/assets/css/main.css">
+<?php if (!empty($discovery_styles)): ?>
+    <link rel="stylesheet" href="/assets/css/discovery.css">
+<?php endif; ?>
 </head>
 <body>
 <header class="site-header">
@@ -32,6 +35,7 @@
         <span class="brand-name">Toyaab <strong>Handle</strong></span>
     </a>
     <nav class="site-nav">
+        <a href="/search">Find a handle</a>
         <?php if ($thUser !== null): ?>
             <?php if (!empty($thUser['username'])): ?>
                 <a href="<?= e(th_handle_url($thUser['username_display'])) ?>">@<?= e($thUser['username_display']) ?></a>

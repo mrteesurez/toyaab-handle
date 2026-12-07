@@ -18,9 +18,10 @@ Toyaab Account.
 - **Phase 3.1 (Handle claiming system): COMPLETE**
 - **Phase 3.2 (User handle dashboard): COMPLETE**
 - **Phase 6.2 (Basic profile customization): COMPLETE**
+- **Phase 7.1 (Handle discovery): IMPLEMENTED; rate limiting deferred by owner**
 - Application runs with no PHP errors; auth pages render without a database and
   operate fully once `.env` DB credentials are set.
-- Awaiting instruction to begin the next phase.
+- Awaiting an agreed request-limiting approach; do not add one without approval.
 
 ## Technology Stack
 
@@ -259,16 +260,14 @@ Connection layer (`th_db()`, `th_query()`, `th_fetch()`, `th_fetch_all()`) is re
 
 ## Current Phase
 
-None in progress. Phase 6.2 is complete; waiting for instruction to start the
-next phase.
+Phase 7.1 search implementation is complete; rate limiting is explicitly
+pending. No other Phase 7 work or Toyaab Search Engine changes were made.
 
 ## Latest Changes
 
-Phase 6.2 delivered: basic profile customization through a short list of safe
-presets — five themes, plus background, button, alignment, avatar shape and
-link card styles. Every preset is a whitelisted key validated server-side and
-mapped to predefined CSS classes, so no custom HTML, CSS or JavaScript can ever
-reach a public profile.
+Phase 7.1 adds public-only handle discovery, shared HTML/JSON search logic,
+bounded prepared prefix lookup, mobile-friendly results and privacy tests.
+Phase 6.2 customization remains unchanged.
 
 ## Bug Fixes
 
@@ -409,11 +408,14 @@ reach a public profile.
 
 - Auth requires a configured database; without `.env` DB credentials the pages
   render but submissions report that the service is unavailable.
-- No automated test suite yet (manual lint + smoke tests).
+- Discovery now has 23 automated PHP tests against a disposable MariaDB
+  database; historical phases still lack comprehensive automated coverage.
 - The Lovable preview cannot execute PHP; run the app locally
-  (`php -S localhost:8000 -t public`) or on cPanel. The PHP source lives in the
-  `toyaab-handle/` folder of the Lovable workspace and is mirrored to the root
-  of the GitHub repository.
+  (`php -S localhost:8000 -t public`) or on cPanel. The PHP source is retained
+  in `toyaab-handle/` in this workspace and maps to the GitHub repository root.
+- Discovery has no request limiter: owner chose “Leave limits pending” on
+  2026-12-07. Bounded results are not a replacement for automated-abuse control.
+- No production cPanel deployment or live user database was tested or changed.
 
 ## Next Steps (Phase 5 backlog)
 
@@ -435,4 +437,57 @@ reach a public profile.
 | 2026-09-10 | `4174fc8` | Phase 5.1: public profile page |
 | 2026-09-11 | `2718be6` | Phase 6.1: profile links manager |
 | 2026-09-15 | `6819503` | Phase 6.2: basic profile customization |
-| 2026-09-15 | `DOCS_HASH` | Docs: record Phase 6.2 commit hash |
+| 2026-09-15 | `6c14caf` | Docs: record Phase 6.2 commit hash |
+
+## Phase 7.1 — Handle discovery (2026-12-07)
+
+- **Status:** implemented and tested; rate limiting remains an explicit blocker
+  to declaring the requested abuse protection complete.
+- **Inspection baseline:** GitHub `main` at `6c14caf4228615f7655baaf96933d1db307b9f88`.
+- **Features:** `/search` and `/api/handles/search`; accepts `toheeb`, `@toheeb`,
+  `john`, `@john` and case-insensitive prefixes. Empty/no-results/invalid and
+  temporary-unavailability states. Results include avatar or initials, display
+  name, handle, 160-character bio excerpt, existing email-verification status
+  and a clickable public-profile link. The page works without JavaScript.
+- **Privacy/security:** data-layer `visibility=public`, active status,
+  non-deleted account filters; reserved/malformed handles excluded. Explicit
+  field projection and response allowlist avoid IDs, contacts, credentials and
+  timestamps. Parameterized SQL and literal `_` escaping; 3–30-character
+  prefixes, 10-result cap, no offset or total counts. Fresh no-store reads
+  reflect visibility changes immediately. HTML output is escaped, avatar paths
+  restricted to the media route, search pages/responses non-indexable.
+- **Rate-limiting decision:** a MySQL-backed IP limiter was proposed; the owner
+  explicitly selected “Leave limits pending.” No limiter, limiter table,
+  session counter or fake 429 response was added. Automated enumeration remains
+  possible through repeated requests. Agree on shared request limits before
+  production hardening; review availability/profile paths in that later work.
+- **Architecture:** `models/Discovery.php` provides bounded prepared prefix SQL;
+  `services/DiscoveryService.php` validates/shapes results; HTML and JSON share
+  `controllers/DiscoveryController.php`. New server-rendered view and a small
+  token-based stylesheet. Shared header links to discovery; navigation wraps
+  on narrow phones. Architecture rules recorded in `AGENTS.md`.
+- **External search:** `is_indexable` remains the existing future external
+  search opt-in, not internal public visibility. No Toyaab Search Engine code,
+  indexer, sync, API keys or cross-service integration was changed.
+- **Database:** no schema change or migration; existing username UNIQUE index
+  supports prefix lookup. README clarifies fresh imports versus incremental
+  upgrades and warns not to import destructive schema over production data.
+- **Testing:** PHP 8.4.28 syntax checks passed for all 53 PHP files. All 23 PHP
+  discovery tests passed against disposable MariaDB 11.4.13 data, including
+  private/unlisted/suspended/deactivated/pending/deleted exclusions, normalization,
+  underscore escaping, result cap, field privacy and visibility updates.
+  Isolated HTTP/browser checks verified result-to-profile navigation, loaded
+  avatar, 320px/375px mobile layouts, HTML/JSON empty/no-results/422 states,
+  array input rejection, capped results despite pagination/limit parameters,
+  no-store/noindex headers, and existing home/auth/dashboard/public profile
+  behavior. No live user data was used.
+- **Known pre-existing issues:** missing favicon in the PHP site; verification
+  badge is only email verification. Neither was expanded in this phase.
+- **Deployment:** upload the changed PHP files to cPanel; no migration required.
+  Run a search/profile smoke check on the live installation after deployment.
+  GitHub source delivery alone does not deploy the site.
+- **GitHub commit information:** prepared commit message `Phase 7.1: public
+  handle discovery (rate limiting deferred)`. The resulting revision is
+  recorded separately after GitHub confirms it; never assume delivery success.
+- **Next steps:** agree on request limits, then the next specifically requested
+  task. Do not start other phases automatically.
