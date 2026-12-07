@@ -486,8 +486,9 @@ Phase 6.2 customization remains unchanged.
 - **Deployment:** upload the changed PHP files to cPanel; no migration required.
   Run a search/profile smoke check on the live installation after deployment.
   GitHub source delivery alone does not deploy the site.
-- **GitHub commit information:** prepared commit message `Phase 7.1: public
-  handle discovery (rate limiting deferred)`. The resulting revision is
-  recorded separately after GitHub confirms it; never assume delivery success.
+- **GitHub commit information:** implementation commit
+  `d3a0638faf0f33b5efc2a40d6019aa941057708d`, message `Phase 7.1: public
+  handle discovery (rate limiting deferred)`. GitHub accepted the non-forced
+  update of `main` to that revision; this documentation follow-up records it.
 - **Next steps:** agree on request limits, then the next specifically requested
   task. Do not start other phases automatically.
