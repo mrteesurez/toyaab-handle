@@ -19,9 +19,11 @@ Toyaab Account.
 - **Phase 3.2 (User handle dashboard): COMPLETE**
 - **Phase 6.2 (Basic profile customization): COMPLETE**
 - **Phase 7.1 (Handle discovery): IMPLEMENTED; rate limiting deferred by owner**
+- **Phase 8.2 (Trusted-service API security): IMPLEMENTED; deployment/provisioning pending**
 - Application runs with no PHP errors; auth pages render without a database and
   operate fully once `.env` DB credentials are set.
-- Awaiting an agreed request-limiting approach; do not add one without approval.
+- Service quotas were approved for Phase 8.2; the separate public discovery
+  request limiter remains deferred. No real Toyaab service is connected.
 
 ## Technology Stack
 
@@ -263,11 +265,17 @@ Connection layer (`th_db()`, `th_query()`, `th_fetch()`, `th_fetch_all()`) is re
 Phase 7.1 search implementation is complete; rate limiting is explicitly
 pending. No other Phase 7 work or Toyaab Search Engine changes were made.
 
+Phase 8.2 now adds authenticated versioned API access and service quotas;
+the Phase 7 public/IP limiter remains pending, not silently implemented.
+
 ## Latest Changes
 
 Phase 7.1 adds public-only handle discovery, shared HTML/JSON search logic,
 bounded prepared prefix lookup, mobile-friendly results and privacy tests.
 Phase 6.2 customization remains unchanged.
+
+Latest phase: 8.2 service authentication, scoped v1 public-data reads,
+hashed credential import/rotation/revocation, shared quotas and redacted logs.
 
 ## Bug Fixes
 
@@ -492,3 +500,75 @@ Phase 6.2 customization remains unchanged.
   update of `main` to that revision; this documentation follow-up records it.
 - **Next steps:** agree on request limits, then the next specifically requested
   task. Do not start other phases automatically.
+
+## Phase 8.2 — Trusted-service API security (2026-12-07)
+
+- **Status:** implemented and tested; real cPanel deployment, migration and
+  service provisioning remain owner-side actions. No Toyaab Search project
+  was connected or modified, and no production secret was generated.
+- **Inspection baseline:** GitHub main `3e6d06bfb032241d6eb11f5f4ac5717ad0b917c8`.
+  Phase 8.1 versioned endpoints were absent; the attached 8.1 brief was used
+  to build the minimal read/availability prerequisite under the 8.2 guard.
+  These are public-data endpoints requiring trusted-server credentials, not
+  anonymous browser APIs. Existing discovery/claiming endpoints are unchanged.
+- **API:** `GET /api/v1/handles/{username}` (`handles:read`) and
+  `GET /api/v1/handles/check?username=...` (`handles:availability`). Strict JSON
+  responses, narrow public field allowlist, standard 400/401/403/404/405/422/
+  429/503 errors, no session cookie or browser CORS, HTTPS enforcement and
+  no-store/noindex headers. Lookup excludes hidden/inactive/deleted accounts
+  and external search opt-outs. Verification remains email verification only.
+- **Credentials:** SHA-256 hashes of externally generated 256-bit shared
+  secrets; public random selectors; explicit scopes, bounded expiry, immediate
+  credential/service revocation and transactional rotation with optional
+  bounded grace. Service-row locking prevents rotation from increasing quota.
+  Owner-only CLI stdin import returns only the public selector; it never
+  generates, prints or commits a real secret. Old secret reuse is rejected.
+- **Rate limits:** owner approved custom MySQL service limits on 2026-12-07.
+  Default 60 requests per UTC minute, aggregating every key/operation for the
+  service; denied/not-found authenticated requests also consume quota. Atomic
+  row locks enforce concurrent request counts, 429 includes Retry-After, and
+  database failure fails closed. Fixed windows permit boundary bursts; this
+  does not limit invalid-token/anonymous traffic or replace edge protection.
+  The separate Phase 7 public/IP limiter remains explicitly pending.
+- **Audit:** records request ID, internal service/credential IDs, operation,
+  response status and duration only; no secrets, headers, IPs, handle queries,
+  URLs, bodies or response payloads. Audit-store failure returns 503 rather
+  than an unlogged successful read. CLI purge removes up to 10000 rows older
+  than 30 days; the cPanel cron job is documented, not installed.
+- **Schema:** migration `006_service_api.sql` adds `api_services`,
+  `api_credentials`, `api_rate_windows`, `api_request_logs`. No credentials or
+  service accounts are seeded. Fresh schema and downloadable SQL updated
+  identically. Existing deployments apply only 006 once, never reimport the
+  destructive full schema. Back up before applying on hosting.
+- **Architecture:** separate `api/v1.php` session-free bootstrap,
+  `ServiceApiController`, `ServiceCredentialService`, `models/ServiceApi.php`,
+  owner-only `bin/service-credentials.php`. Apache bearer-header forwarding
+  added; root fallback also blocks CLI/tests/docs paths. Decisions recorded
+  in root and standalone `AGENTS.md`.
+- **Testing:** 33 API security assertions, one independent-process concurrency
+  test and all 23 discovery regressions passed on disposable MariaDB 11.4.13.
+  Syntax checks passed for all 60 PHP files with PHP 8.4.28. Incremental 006
+  and fresh schema imports tested; schema/download hashes match. Real isolated
+  HTTP checks exercised CLI import -> authenticated read -> rotation ->
+  revocation, hidden/opt-out exclusions, JSON/headers, HTTPS/forwarded-header
+  rejection, scopes and availability input, 401/405 responses, 3 allowed / 5
+  limited concurrent HTTP requests and existing profile/discovery/auth pages.
+  Independent PHP worker test used eight separate database connections and
+  confirmed 3 admitted / 5 rate-limited. Test tokens remained private and
+  disposable. Existing Lovable routing test also passed.
+- **Fix during testing:** API bootstrap initially missed the shared input
+  helper dependency; corrected by loading security helpers before the handler,
+  then reran all affected tests successfully.
+- **Known limitations:** no live HTTPS/cPanel/PHP-FPM forwarding test, actual
+  service secret issuance, host log configuration or scheduled retention.
+  Invalid-token flooding and deferred public discovery/IP limits require
+  separate hosting/abuse controls. No mTLS, request signing or replay nonce is
+  introduced; bearer credentials rely on TLS and prompt revocation if leaked.
+- **Documentation:** `docs/SERVICE_API.md` covers private provisioning,
+  rotation/revocation, scopes, rate windows, retention, errors and a Toyaab
+  Search server-side PHP call example; no frontend secret or integration.
+- **GitHub delivery:** prepared message `Phase 8.2: trusted service API security`;
+  record the implementation revision only after GitHub accepts the update.
+- **Next:** deploy 006 and verify hosting safeguards, privately provision a
+  service when requested, then the next explicitly requested task. Do not
+  silently connect Search or implement the deferred public limiter.

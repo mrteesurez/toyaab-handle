@@ -43,7 +43,7 @@ A handle such as `@toheeb` represents a person:
 | Public profile pages | Phase 5 - done |
 | Profile links and customization | Phase 6.1 - done (links manager) · Phase 6.2 - done (customization) |
 | Handle search and discovery | Phase 7.1 - implemented; rate limiting deferred |
-| Public API | Phase 8 - planned |
+| Versioned trusted-service API | Phase 8.2 - implemented; deployment/provisioning pending |
 | Security, privacy, abuse protection | Phase 9 - planned |
 | SEO, performance, production optimization | Phase 10 - planned |
 | Admin dashboard and moderation | Phase 11 - planned |
@@ -148,10 +148,12 @@ Phase 2 requires MySQL. The fastest path on cPanel:
 
 Working locally you can instead run `database/schema.sql` followed by the files
 in `database/migrations/` only if upgrading an older installation. A fresh
-`schema.sql` or `toyaab_handle.sql` import already includes migrations 001–005:
+`schema.sql` or `toyaab_handle.sql` import already includes migrations 001–006:
 do not run them again on a fresh import. Existing installations apply only
 the migrations missing from their current version, in numeric order.
-**Phase 7.1 adds no database migration.** Never reimport the fresh schema over
+**Phase 7.1 adds no database migration. Phase 8.2 adds migration 006.** Fresh
+schema imports now include 001–006; existing Phase 7 sites apply only 006.
+Never reimport the fresh schema over
 an existing production database: it contains destructive DROP statements.
 
 ### Tables
@@ -194,12 +196,25 @@ No credentials, tokens or keys belong in this repository.
 
 ## API overview
 
-The public REST API arrives in Phase 8 under `/api/`. Planned shape:
+The versioned API is implemented for **authenticated trusted-server callers**:
 
 ```
 GET /api/v1/handles/{username}   # public profile data
 GET /api/v1/handles/check        # availability check
 ```
+
+Both endpoints require HTTPS and a scoped server-only bearer credential.
+The lookup returns only public, externally indexable profiles; local discovery
+is unchanged. Migration `006_service_api.sql` adds hashed credentials, service
+quotas and redacted request logs. See [Service API guide](docs/SERVICE_API.md)
+for owner-only CLI import, rotation, revocation, scopes, rate limits, API errors,
+and a Toyaab Search **server-side** call example. No actual Search integration
+or production service credential was created.
+
+Service quotas use the approved custom MySQL limiter: default 60 requests per
+UTC minute across all keys belonging to a service, with 429/Retry-After.
+Public discovery and invalid-credential edge limits remain outside this change.
+Existing Phase 7 installations must apply migration 006 before enabling v1.
 
 Available today (Phase 3.1):
 
@@ -276,6 +291,13 @@ update `README.md` and `Project_Notebook.md` -> small, clear commit -> push ->
 verify the push.
 
 ## Current project status
+
+**Phase 8.2 implemented** — trusted-service v1 reads, SHA-256 credential hashes,
+scopes, expiration, rotation/revocation, aggregate service request limits and
+redacted audit logs. Deploy/apply migration 006 on cPanel, then provision a real
+service privately; neither deployment nor real credential issuance is done.
+Run `tests/service-api.test.php` and `tests/service-api-concurrency.test.php`
+in the disposable test environment as described in the API guide.
 
 **Phase 7.1 implemented, request limiting pending** — public handle discovery
 at `/search` and `/api/handles/search`, with empty/no-results/error states,

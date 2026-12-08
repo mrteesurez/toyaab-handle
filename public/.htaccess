@@ -3,6 +3,9 @@
     RewriteEngine On
     RewriteBase /
 
+    # Preserve bearer authentication through Apache/PHP-FPM rewrites.
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
     # Serve existing files (css, js, images) directly.
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d

@@ -10,6 +10,13 @@ declare(strict_types=1);
 
 define('TH_ROOT', dirname(__DIR__));
 
+// Trusted-service API bypasses browser sessions, not authentication.
+$apiPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if ($apiPath === '/api/v1' || str_starts_with($apiPath, '/api/v1/')) {
+    require TH_ROOT . '/api/v1.php';
+    exit;
+}
+
 require_once TH_ROOT . '/includes/bootstrap.php';
 require_once TH_ROOT . '/includes/auth.php';
 require_once TH_ROOT . '/controllers/HomeController.php';
