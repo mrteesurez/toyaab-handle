@@ -567,8 +567,13 @@ hashed credential import/rotation/revocation, shared quotas and redacted logs.
 - **Documentation:** `docs/SERVICE_API.md` covers private provisioning,
   rotation/revocation, scopes, rate windows, retention, errors and a Toyaab
   Search server-side PHP call example; no frontend secret or integration.
-- **GitHub delivery:** prepared message `Phase 8.2: trusted service API security`;
-  record the implementation revision only after GitHub accepts the update.
+- **GitHub delivery (2026-12-08):** Phases 8.1 and 8.2 delivered together in
+  implementation revision `4dd2c0b4840900bd4a697df75d493672ae02f1fc`, message
+  `Phases 8.1 and 8.2: versioned handle API and trusted-service security`.
+  GitHub accepted the non-forced update to `main`; all 18 changed files were
+  downloaded from that revision and verified byte-for-byte against local source.
+  No existing repository files were removed. PHP syntax checks passed again
+  before delivery. A documentation follow-up records this verified revision.
 - **Next:** deploy 006 and verify hosting safeguards, privately provision a
   service when requested, then the next explicitly requested task. Do not
   silently connect Search or implement the deferred public limiter.

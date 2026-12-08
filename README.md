@@ -292,7 +292,10 @@ verify the push.
 
 ## Current project status
 
-**Phase 8.2 implemented** — trusted-service v1 reads, SHA-256 credential hashes,
+**Phases 8.1 and 8.2 implemented and delivered to GitHub** — versioned handle
+reads and availability checks with trusted-service security. Implementation
+revision: `4dd2c0b4840900bd4a697df75d493672ae02f1fc` (2026-12-08; all 18 changed
+files verified against GitHub). Includes SHA-256 credential hashes,
 scopes, expiration, rotation/revocation, aggregate service request limits and
 redacted audit logs. Deploy/apply migration 006 on cPanel, then provision a real
 service privately; neither deployment nor real credential issuance is done.
