@@ -6,7 +6,7 @@
 
 declare(strict_types=1);
 
-/** Baseline security response headers. */
+/** Baseline security response headers compatible with standard cPanel hosting. */
 function th_security_headers(): void
 {
     if (headers_sent()) {
@@ -17,6 +17,30 @@ function th_security_headers(): void
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('X-Permitted-Cross-Domain-Policies: none');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+
+    $directHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    if ($directHttps && th_config('app.env') === 'production') {
+        header('Strict-Transport-Security: max-age=15552000; includeSubDomains');
+    }
+}
+
+/** Prevent caching of authenticated, form, or token-bearing responses. */
+function th_no_store_headers(bool $strictReferrer = false): void
+{
+    if (headers_sent()) {
+        return;
+    }
+
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    if ($strictReferrer) {
+        header('Referrer-Policy: no-referrer');
+        header('X-Robots-Tag: noindex, nofollow');
+    }
 }
 
 /** Get (or create) the CSRF token for this session. */
@@ -25,6 +49,14 @@ function th_csrf_token(): string
     if (empty($_SESSION['_csrf'])) {
         $_SESSION['_csrf'] = bin2hex(random_bytes(32));
     }
+
+    return $_SESSION['_csrf'];
+}
+
+/** Rotate the CSRF token (e.g. after authentication state changes). */
+function th_csrf_rotate(): string
+{
+    $_SESSION['_csrf'] = bin2hex(random_bytes(32));
 
     return $_SESSION['_csrf'];
 }

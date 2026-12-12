@@ -15,7 +15,13 @@ function th_log(string $message, string $level = 'error'): void
         @mkdir($dir, 0775, true);
     }
 
-    $line = sprintf("[%s] %s: %s\n", date('Y-m-d H:i:s'), strtoupper($level), $message);
+    $htaccess = $dir . '/.htaccess';
+    if (is_dir($dir) && !is_file($htaccess)) {
+        @file_put_contents($htaccess, "Options -Indexes\n<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order allow,deny\n    Deny from all\n</IfModule>\n");
+    }
+
+    $safeMessage = str_replace(["\r", "\n", "\0"], ' ', $message);
+    $line = sprintf("[%s] %s: %s\n", date('Y-m-d H:i:s'), strtoupper($level), $safeMessage);
     @file_put_contents($dir . '/app.log', $line, FILE_APPEND | LOCK_EX);
 }
 

@@ -97,6 +97,11 @@ function remember_lookup(string $cookieValue): ?array
     }
 
     [$selector, $validator] = explode(':', $cookieValue, 2);
+    if (preg_match('/\A[a-f0-9]{32}\z/', $selector) !== 1
+        || preg_match('/\A[a-f0-9]{64}\z/', $validator) !== 1) {
+        return null;
+    }
+
     $row = th_fetch(
         'SELECT * FROM remember_tokens WHERE selector = ? AND revoked_at IS NULL AND expires_at > NOW()',
         [$selector]

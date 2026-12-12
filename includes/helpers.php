@@ -37,28 +37,137 @@ function th_handle_url(string $username): string
     return th_config('app.handle_url') . '/@' . ltrim($username, '@');
 }
 
-/** Redirect and stop execution. */
+/** Build a cache-busted static asset path under public/. */
+function th_asset(string $path): string
+{
+    $clean = '/' . ltrim($path, '/');
+    $full  = TH_ROOT . '/public' . $clean;
+    if (is_file($full)) {
+        $mtime = @filemtime($full);
+        if (is_int($mtime) && $mtime > 0) {
+            return $clean . '?v=' . $mtime;
+        }
+    }
+
+    return $clean;
+}
+
+/** Collapse whitespace and truncate cleanly without breaking UTF-8. */
+function th_truncate(string $text, int $maxLength = 160): string
+{
+    $clean = trim((string) preg_replace('/\s+/u', ' ', $text));
+    if ($clean === '' || mb_strlen($clean) <= $maxLength) {
+        return $clean;
+    }
+
+    $slice = mb_substr($clean, 0, max(1, $maxLength - 1));
+    $space = mb_strrpos($slice, ' ');
+    if (is_int($space) && $space >= (int) floor($maxLength * 0.6)) {
+        $slice = mb_substr($slice, 0, $space);
+    }
+
+    return rtrim($slice, " \t\n\r\0\x0B.,;:-") . '…';
+}
+
+/**
+ * Emit cache-friendly HTTP headers for anonymous public pages and optionally
+ * short-circuit with 304 Not Modified when ETag / Last-Modified match.
+ */
+function th_public_cache_headers(int $maxAge = 300, ?string $etag = null, ?int $lastModified = null): bool
+{
+    if (headers_sent()) {
+        return false;
+    }
+
+    header_remove('Pragma');
+    header_remove('Expires');
+    header('Cache-Control: public, max-age=' . max(0, $maxAge) . ', stale-while-revalidate=60');
+    header('Vary: Cookie');
+
+    if ($etag !== null) {
+        header('ETag: ' . $etag);
+    }
+    if ($lastModified !== null && $lastModified > 0) {
+        header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $lastModified) . ' GMT');
+    }
+
+    $ifNoneMatch = trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+    if ($etag !== null && $ifNoneMatch !== '' && ($ifNoneMatch === $etag || $ifNoneMatch === 'W/' . $etag)) {
+        http_response_code(304);
+
+        return true;
+    }
+
+    $ifModSince = trim((string) ($_SERVER['HTTP_IF_MODIFIED_SINCE'] ?? ''));
+    if ($lastModified !== null && $lastModified > 0 && $ifModSince !== '') {
+        $clientTs = strtotime($ifModSince);
+        if ($clientTs !== false && $clientTs >= $lastModified) {
+            http_response_code(304);
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/** Safely coerce a scalar request value to string without array-to-string warnings. */
+function th_str(mixed $value, string $default = ''): string
+{
+    return is_scalar($value) ? (string) $value : $default;
+}
+
+function th_get_str(string $key, string $default = ''): string
+{
+    return th_str($_GET[$key] ?? null, $default);
+}
+
+function th_post_str(string $key, string $default = ''): string
+{
+    return th_str($_POST[$key] ?? null, $default);
+}
+
+/** Redirect to a local path or configured app/handle origin and stop execution. */
 function th_redirect(string $path, int $status = 302): never
 {
-    header('Location: ' . (str_starts_with($path, 'http') ? $path : th_url($path)), true, $status);
+    $path = str_replace(["\r", "\n", "\0"], '', trim($path));
+    if ($path === '') {
+        $path = '/';
+    }
+
+    if (preg_match('#^https?://#i', $path) === 1) {
+        $targetHost = strtolower((string) parse_url($path, PHP_URL_HOST));
+        $allowedHosts = array_filter([
+            strtolower((string) parse_url((string) th_config('app.url', ''), PHP_URL_HOST)),
+            strtolower((string) parse_url((string) th_config('app.handle_url', ''), PHP_URL_HOST)),
+        ]);
+        $target = ($targetHost !== '' && in_array($targetHost, $allowedHosts, true)) ? $path : th_url('/');
+    } else {
+        $target = th_url('/' . ltrim($path, '/'));
+    }
+
+    header('Location: ' . $target, true, $status);
     exit;
 }
 
-/** Send a JSON response (used by the future REST API). */
+/** Send a JSON response (used by the REST API). */
 function th_json(mixed $data, int $status = 200): never
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 
-/** Current request path without query string, always starting with "/". */
+/** Current request path without query string, always starting with a single "/". */
 function th_request_path(): string
 {
-    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $rawUri = '/' . ltrim((string) ($_SERVER['REQUEST_URI'] ?? '/'), '/');
+    $path   = parse_url('http://localhost' . $rawUri, PHP_URL_PATH);
+    $path   = is_string($path) ? rawurldecode($path) : '/';
+    $path   = str_replace(["\r", "\n", "\0"], '', $path);
 
-    return '/' . trim(rawurldecode($path), '/');
+    return '/' . trim($path, '/');
 }
 
 // ------------------------------------------------------------- request ------
@@ -140,18 +249,24 @@ function th_has_flash(): bool
     return !empty($_SESSION['_flash']);
 }
 
-/** Keep submitted form values across a redirect (never passwords). */
-function th_flash_input(array $input, array $except = ['password', 'password_confirmation']): void
+/** Keep submitted scalar form values across a redirect (never passwords). */
+function th_flash_input(array $input, array $except = ['password', 'password_confirmation', '_csrf']): void
 {
     foreach ($except as $key) {
         unset($input[$key]);
     }
-    $_SESSION['_old'] = $input;
+    $clean = [];
+    foreach ($input as $key => $value) {
+        if (is_scalar($value)) {
+            $clean[$key] = (string) $value;
+        }
+    }
+    $_SESSION['_old'] = $clean;
 }
 
 function th_old(string $key, string $default = ''): string
 {
-    return (string) ($_SESSION['_old'][$key] ?? $default);
+    return th_str($_SESSION['_old'][$key] ?? null, $default);
 }
 
 function th_flash_errors(array $errors): void

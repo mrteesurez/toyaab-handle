@@ -38,20 +38,63 @@ function handle_display_normalize(string $input): string
     return ltrim($value, '@');
 }
 
-/** The full list of handles nobody may claim (config file + env additions). */
-function th_reserved_handles(): array
+/** Clear in-request reserved handle cache (called after admin reserve/release mutations). */
+function handle_clear_reserved_cache(): void
 {
-    static $reserved = null;
-    if ($reserved !== null) {
-        return $reserved;
+    unset($GLOBALS['th_reserved_handles_cache'], $GLOBALS['th_reserved_handles_db_cache']);
+}
+
+/** Database-managed reserved/protected handles keyed by lowercase handle. */
+function handle_db_reserved_map(): array
+{
+    if (isset($GLOBALS['th_reserved_handles_db_cache']) && is_array($GLOBALS['th_reserved_handles_db_cache'])) {
+        return $GLOBALS['th_reserved_handles_db_cache'];
     }
 
+    if (!th_db_configured()) {
+        return $GLOBALS['th_reserved_handles_db_cache'] = [];
+    }
+
+    try {
+        $rows = th_fetch_all('SELECT handle, is_protected, reason FROM reserved_handles');
+        $map  = [];
+        foreach ($rows as $row) {
+            $h = strtolower(trim((string) ($row['handle'] ?? '')));
+            if ($h !== '') {
+                $map[$h] = [
+                    'handle'       => $h,
+                    'is_protected' => !empty($row['is_protected']),
+                    'reason'       => $row['reason'] ?? null,
+                ];
+            }
+        }
+
+        return $GLOBALS['th_reserved_handles_db_cache'] = $map;
+    } catch (Throwable $e) {
+        return $GLOBALS['th_reserved_handles_db_cache'] = [];
+    }
+}
+
+/** Static config + env reserved handles (without DB). */
+function th_config_reserved_handles(): array
+{
     $list = require TH_ROOT . '/config/reserved_handles.php';
     $list = array_merge($list, (array) th_config('handle.extra_reserved', []));
-
     $list = array_map(static fn ($h) => strtolower(trim((string) $h)), $list);
 
-    return $reserved = array_values(array_unique(array_filter($list)));
+    return array_values(array_unique(array_filter($list)));
+}
+
+/** The full list of handles nobody may claim (config + env + DB reserved_handles). */
+function th_reserved_handles(): array
+{
+    if (isset($GLOBALS['th_reserved_handles_cache']) && is_array($GLOBALS['th_reserved_handles_cache'])) {
+        return $GLOBALS['th_reserved_handles_cache'];
+    }
+
+    $list = array_merge(th_config_reserved_handles(), array_keys(handle_db_reserved_map()));
+
+    return $GLOBALS['th_reserved_handles_cache'] = array_values(array_unique(array_filter($list)));
 }
 
 function handle_is_reserved(string $handle): bool

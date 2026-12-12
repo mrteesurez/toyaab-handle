@@ -103,4 +103,23 @@ return [
             'encryption' => (string) th_env('SMTP_ENCRYPTION', 'tls'),
         ],
     ],
+    'billing' => [
+        'currency' => strtoupper((string) th_env('BILLING_CURRENCY', 'USD')),
+        'gateway'  => strtolower((string) th_env('BILLING_GATEWAY', 'none')), // none | paystack | flutterwave | stripe
+        'paystack' => [
+            'secret_key'     => (string) th_env('PAYSTACK_SECRET_KEY', ''),
+            'public_key'     => (string) th_env('PAYSTACK_PUBLIC_KEY', ''),
+            'webhook_secret' => (string) th_env('PAYSTACK_WEBHOOK_SECRET', ''),
+        ],
+        'flutterwave' => [
+            'secret_key'   => (string) th_env('FLUTTERWAVE_SECRET_KEY', ''),
+            'public_key'   => (string) th_env('FLUTTERWAVE_PUBLIC_KEY', ''),
+            'webhook_hash' => (string) th_env('FLUTTERWAVE_WEBHOOK_HASH', ''),
+        ],
+        'stripe' => [
+            'secret_key'      => (string) th_env('STRIPE_SECRET_KEY', ''),
+            'publishable_key' => (string) th_env('STRIPE_PUBLISHABLE_KEY', ''),
+            'webhook_secret'  => (string) th_env('STRIPE_WEBHOOK_SECRET', ''),
+        ],
+    ],
 ];

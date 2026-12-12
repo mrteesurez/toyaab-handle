@@ -257,31 +257,474 @@ function profile_link_delete(int $profileId, string $platform): void
 }
 
 
-// ------------------------------------------------------- public profile -----
+/** Visible links only for public profile rendering (social + enabled custom links). */
+function profile_visible_links(int $profileId): array
+{
+    return th_fetch_all(
+        'SELECT id, label, url, icon, is_social
+           FROM profile_links
+          WHERE profile_id = ? AND (is_social = 1 OR is_visible = 1)
+          ORDER BY is_social ASC, position ASC, id ASC',
+        [$profileId]
+    );
+}
 
 /**
  * Fetch the user + profile pair behind a public handle.
  *
  * Only accounts in good standing are returned: suspended, deactivated and
  * soft-deleted accounts must never expose profile information, so they are
- * filtered out here at the data layer (the controller then renders a 404).
+ * filtered out here at the data layer.
  */
 function profile_public_by_username(string $username): ?array
 {
     return th_fetch(
-        "SELECT u.id          AS user_id,
-                u.name        AS account_name,
+        "SELECT u.id               AS user_id,
+                u.name             AS account_name,
                 u.username,
                 u.username_display,
                 u.email_verified_at,
                 u.status,
-                p.*
+                p.id,
+                p.display_name,
+                p.headline,
+                p.pronouns,
+                p.professional_title,
+                p.bio,
+                p.location,
+                p.website_url,
+                p.public_email,
+                p.public_phone,
+                p.show_email,
+                p.show_phone,
+                p.avatar_path,
+                p.avatar_thumb_path,
+                p.cover_path,
+                p.cover_thumb_path,
+                p.theme,
+                p.background_style,
+                p.button_style,
+                p.text_align,
+                p.avatar_shape,
+                p.card_style,
+                p.visibility,
+                p.is_indexable,
+                GREATEST(u.updated_at, p.updated_at) AS profile_updated_at
            FROM users u
            JOIN profiles p ON p.user_id = u.id
           WHERE u.username = ?
             AND u.deleted_at IS NULL
             AND u.status = 'active'
+            AND p.moderation_status NOT IN ('hidden', 'removed')
           LIMIT 1",
         [strtolower(trim($username))]
     );
 }
+
+/**
+ * Resolve a public handle into one of:
+ *   - ['state' => 'ok', 'record' => array]
+ *   - ['state' => 'gone', 'record' => null]       (permanently deleted non-private profile)
+ *   - ['state' => 'not_found', 'record' => null]  (unknown, private, pending, suspended, deactivated)
+ *
+ * @return array{state:'ok'|'gone'|'not_found', record:?array}
+ */
+function profile_lookup_public_or_gone(string $username): array
+{
+    $row = th_fetch(
+        "SELECT u.id               AS user_id,
+                u.name             AS account_name,
+                u.username,
+                u.username_display,
+                u.email_verified_at,
+                u.status,
+                u.deleted_at,
+                p.id,
+                p.display_name,
+                p.headline,
+                p.pronouns,
+                p.professional_title,
+                p.bio,
+                p.location,
+                p.website_url,
+                p.public_email,
+                p.public_phone,
+                p.show_email,
+                p.show_phone,
+                p.avatar_path,
+                p.avatar_thumb_path,
+                p.cover_path,
+                p.cover_thumb_path,
+                p.theme,
+                p.background_style,
+                p.button_style,
+                p.text_align,
+                p.avatar_shape,
+                p.card_style,
+                p.visibility,
+                p.is_indexable,
+                p.moderation_status,
+                GREATEST(u.updated_at, p.updated_at) AS profile_updated_at
+           FROM users u
+           LEFT JOIN profiles p ON p.user_id = u.id
+          WHERE u.username = ?
+          LIMIT 1",
+        [strtolower(trim($username))]
+    );
+
+    if ($row === null) {
+        return ['state' => 'not_found', 'record' => null];
+    }
+
+    $visibility = (string) ($row['visibility'] ?? 'public');
+    if ($row['deleted_at'] !== null) {
+        // Previously private profiles remain 404 so their past existence is never revealed.
+        return ['state' => $visibility === 'private' ? 'not_found' : 'gone', 'record' => null];
+    }
+
+    $modStatus = (string) ($row['moderation_status'] ?? 'approved');
+    if ($row['status'] !== 'active'
+        || empty($row['id'])
+        || $visibility === 'private'
+        || in_array($modStatus, ['hidden', 'removed'], true)) {
+        return ['state' => 'not_found', 'record' => null];
+    }
+
+    return ['state' => 'ok', 'record' => $row];
+}
+
+/** Count indexable public profiles for paginated XML sitemaps. */
+function profile_sitemap_count(array $excludedHandles = []): int
+{
+    $excludedSql = $excludedHandles === []
+        ? ''
+        : ' AND u.username NOT IN (' . implode(',', array_fill(0, count($excludedHandles), '?')) . ')';
+
+    $row = th_fetch(
+        "SELECT COUNT(*) AS total
+           FROM users u
+           JOIN profiles p ON p.user_id = u.id
+          WHERE u.deleted_at IS NULL
+            AND u.status = 'active'
+            AND u.username IS NOT NULL
+            AND u.username <> ''
+            AND p.visibility = 'public'
+            AND p.is_indexable = 1
+            AND p.moderation_status NOT IN ('hidden', 'removed')" . $excludedSql,
+        $excludedHandles
+    );
+
+    return (int) ($row['total'] ?? 0);
+}
+
+/** Fetch one page of indexable public handles for XML sitemaps. */
+function profile_sitemap_page(int $limit, int $offset, array $excludedHandles = []): array
+{
+    $limit  = max(1, min(5000, $limit));
+    $offset = max(0, $offset);
+    $excludedSql = $excludedHandles === []
+        ? ''
+        : ' AND u.username NOT IN (' . implode(',', array_fill(0, count($excludedHandles), '?')) . ')';
+
+    return th_fetch_all(
+        "SELECT u.username,
+                GREATEST(u.updated_at, p.updated_at) AS updated_at
+           FROM users u
+           JOIN profiles p ON p.user_id = u.id
+          WHERE u.deleted_at IS NULL
+            AND u.status = 'active'
+            AND u.username IS NOT NULL
+            AND u.username <> ''
+            AND p.visibility = 'public'
+            AND p.is_indexable = 1
+            AND p.moderation_status NOT IN ('hidden', 'removed')" . $excludedSql . "
+          ORDER BY u.id ASC
+          LIMIT {$limit} OFFSET {$offset}",
+        $excludedHandles
+    );
+}
+
+// ----------------------------------------- Phase 14.2: customisation & sections
+
+function profile_touch_updated_at(int $profileId): void
+{
+    if ($profileId <= 0 || !th_db_configured()) {
+        return;
+    }
+
+    th_query('UPDATE profiles SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [$profileId]);
+}
+
+function profile_customisation_find(int $profileId): ?array
+{
+    if ($profileId <= 0 || !th_db_configured()) {
+        return null;
+    }
+
+    try {
+        return th_fetch(
+            'SELECT profile_id, font_family, title_size, content_spacing, profile_width,
+                    avatar_presentation, bg_color, accent_color, text_color,
+                    button_color, card_bg_color, border_color, updated_at
+               FROM profile_customisations
+              WHERE profile_id = ?
+              LIMIT 1',
+            [$profileId]
+        );
+    } catch (Throwable $e) {
+        if (th_is_missing_table_exception($e)) {
+            return null;
+        }
+        throw $e;
+    }
+}
+
+/** @param array<string,?string> $data */
+function profile_customisation_upsert(int $profileId, array $data): bool
+{
+    if ($profileId <= 0 || !th_db_configured()) {
+        return false;
+    }
+
+    th_query(
+        'INSERT INTO profile_customisations (
+            profile_id, font_family, title_size, content_spacing, profile_width,
+            avatar_presentation, bg_color, accent_color, text_color,
+            button_color, card_bg_color, border_color
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+            font_family = VALUES(font_family),
+            title_size = VALUES(title_size),
+            content_spacing = VALUES(content_spacing),
+            profile_width = VALUES(profile_width),
+            avatar_presentation = VALUES(avatar_presentation),
+            bg_color = VALUES(bg_color),
+            accent_color = VALUES(accent_color),
+            text_color = VALUES(text_color),
+            button_color = VALUES(button_color),
+            card_bg_color = VALUES(card_bg_color),
+            border_color = VALUES(border_color),
+            updated_at = CURRENT_TIMESTAMP',
+        [
+            $profileId,
+            (string) ($data['font_family'] ?? 'system_sans'),
+            (string) ($data['title_size'] ?? 'md'),
+            (string) ($data['content_spacing'] ?? 'comfortable'),
+            (string) ($data['profile_width'] ?? 'standard'),
+            (string) ($data['avatar_presentation'] ?? 'standard'),
+            $data['bg_color'] ?? null,
+            $data['accent_color'] ?? null,
+            $data['text_color'] ?? null,
+            $data['button_color'] ?? null,
+            $data['card_bg_color'] ?? null,
+            $data['border_color'] ?? null,
+        ]
+    );
+
+    profile_touch_updated_at($profileId);
+
+    return true;
+}
+
+function profile_customisation_reset(int $profileId): bool
+{
+    if ($profileId <= 0 || !th_db_configured()) {
+        return false;
+    }
+
+    try {
+        th_query('DELETE FROM profile_customisations WHERE profile_id = ?', [$profileId]);
+    } catch (Throwable $e) {
+        if (!th_is_missing_table_exception($e)) {
+            throw $e;
+        }
+    }
+
+    profile_touch_updated_at($profileId);
+
+    return true;
+}
+
+/** @return array<int,array<string,mixed>> */
+function profile_sections_all(int $profileId): array
+{
+    if ($profileId <= 0 || !th_db_configured()) {
+        return [];
+    }
+
+    try {
+        return th_fetch_all(
+            'SELECT id, profile_id, section_type, title, subtitle, body, items_json,
+                    position, is_visible, created_at, updated_at
+               FROM profile_sections
+              WHERE profile_id = ?
+              ORDER BY position ASC, id ASC',
+            [$profileId]
+        );
+    } catch (Throwable $e) {
+        if (th_is_missing_table_exception($e)) {
+            return [];
+        }
+        throw $e;
+    }
+}
+
+/** @return array<int,array<string,mixed>> */
+function profile_sections_visible(int $profileId): array
+{
+    if ($profileId <= 0 || !th_db_configured()) {
+        return [];
+    }
+
+    try {
+        return th_fetch_all(
+            'SELECT id, profile_id, section_type, title, subtitle, body, items_json,
+                    position, is_visible
+               FROM profile_sections
+              WHERE profile_id = ? AND is_visible = 1
+              ORDER BY position ASC, id ASC',
+            [$profileId]
+        );
+    } catch (Throwable $e) {
+        if (th_is_missing_table_exception($e)) {
+            return [];
+        }
+        throw $e;
+    }
+}
+
+function profile_section_count(int $profileId): int
+{
+    if ($profileId <= 0 || !th_db_configured()) {
+        return 0;
+    }
+
+    try {
+        $row = th_fetch('SELECT COUNT(*) AS total FROM profile_sections WHERE profile_id = ?', [$profileId]);
+
+        return (int) ($row['total'] ?? 0);
+    } catch (Throwable $e) {
+        if (th_is_missing_table_exception($e)) {
+            return 0;
+        }
+        throw $e;
+    }
+}
+
+function profile_section_find(int $sectionId, int $profileId): ?array
+{
+    if ($sectionId <= 0 || $profileId <= 0 || !th_db_configured()) {
+        return null;
+    }
+
+    try {
+        return th_fetch(
+            'SELECT id, profile_id, section_type, title, subtitle, body, items_json,
+                    position, is_visible, created_at, updated_at
+               FROM profile_sections
+              WHERE id = ? AND profile_id = ?
+              LIMIT 1',
+            [$sectionId, $profileId]
+        );
+    } catch (Throwable $e) {
+        if (th_is_missing_table_exception($e)) {
+            return null;
+        }
+        throw $e;
+    }
+}
+
+/** @param array<string,mixed> $data */
+function profile_section_create(int $profileId, array $data): int
+{
+    $row  = th_fetch('SELECT COALESCE(MAX(position), -1) AS max_pos FROM profile_sections WHERE profile_id = ?', [$profileId]);
+    $next = ((int) ($row['max_pos'] ?? -1)) + 1;
+
+    th_query(
+        'INSERT INTO profile_sections (
+            profile_id, section_type, title, subtitle, body, items_json, position, is_visible
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+            $profileId,
+            (string) $data['section_type'],
+            (string) $data['title'],
+            $data['subtitle'] ?? null,
+            $data['body'] ?? null,
+            $data['items_json'] ?? null,
+            $next,
+            !empty($data['is_visible']) ? 1 : 0,
+        ]
+    );
+
+    $id = (int) th_db()->lastInsertId();
+    profile_touch_updated_at($profileId);
+
+    return $id;
+}
+
+/** @param array<string,mixed> $data */
+function profile_section_edit(int $sectionId, int $profileId, array $data): bool
+{
+    $stmt = th_query(
+        'UPDATE profile_sections
+            SET section_type = ?,
+                title = ?,
+                subtitle = ?,
+                body = ?,
+                items_json = ?,
+                is_visible = ?
+          WHERE id = ? AND profile_id = ?',
+        [
+            (string) $data['section_type'],
+            (string) $data['title'],
+            $data['subtitle'] ?? null,
+            $data['body'] ?? null,
+            $data['items_json'] ?? null,
+            !empty($data['is_visible']) ? 1 : 0,
+            $sectionId,
+            $profileId,
+        ]
+    );
+
+    profile_touch_updated_at($profileId);
+
+    return $stmt->rowCount() >= 0;
+}
+
+function profile_section_remove(int $sectionId, int $profileId): bool
+{
+    $stmt = th_query('DELETE FROM profile_sections WHERE id = ? AND profile_id = ?', [$sectionId, $profileId]);
+    if ($stmt->rowCount() > 0) {
+        profile_touch_updated_at($profileId);
+
+        return true;
+    }
+
+    return false;
+}
+
+function profile_section_set_visible(int $sectionId, int $profileId, bool $visible): bool
+{
+    $stmt = th_query(
+        'UPDATE profile_sections SET is_visible = ? WHERE id = ? AND profile_id = ?',
+        [$visible ? 1 : 0, $sectionId, $profileId]
+    );
+
+    if ($stmt->rowCount() > 0) {
+        profile_touch_updated_at($profileId);
+
+        return true;
+    }
+
+    return false;
+}
+
+function profile_section_set_position(int $sectionId, int $profileId, int $position): void
+{
+    th_query(
+        'UPDATE profile_sections SET position = ? WHERE id = ? AND profile_id = ?',
+        [$position, $sectionId, $profileId]
+    );
+    profile_touch_updated_at($profileId);
+}
+

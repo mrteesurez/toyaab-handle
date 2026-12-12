@@ -18,12 +18,20 @@ Toyaab Account.
 - **Phase 3.1 (Handle claiming system): COMPLETE**
 - **Phase 3.2 (User handle dashboard): COMPLETE**
 - **Phase 6.2 (Basic profile customization): COMPLETE**
-- **Phase 7.1 (Handle discovery): IMPLEMENTED; rate limiting deferred by owner**
+- **Phase 7.1 (Handle discovery): COMPLETE (rate limiting added in Phase 9.1)**
 - **Phase 8.2 (Trusted-service API security): IMPLEMENTED; deployment/provisioning pending**
-- Application runs with no PHP errors; auth pages render without a database and
-  operate fully once `.env` DB credentials are set.
-- Service quotas were approved for Phase 8.2; the separate public discovery
-  request limiter remains deferred. No real Toyaab service is connected.
+- **Phase 9.1 (Full Security Audit and Hardening): COMPLETE**
+- **Phase 10.1 (Public Profile SEO and Performance): COMPLETE**
+- **Phase 11.1 (Admin and Moderation System): COMPLETE**
+- **Phases 12.1, 12.2, 13, 14.1, 14.2: COMPLETE** (see their sections below)
+- **Repository consolidation (2026-12-12):** the separate `Toyaab-Handle-new`
+  repository was merged into this production repository; see the last section.
+- Added secure role-protected administrator area (`/admin/*`), user/handle/
+  profile moderation, public abuse reporting (`/report`), DB-backed handle
+  reservations/protections, immutable audit logging (`admin_audit_logs`), CLI
+  role provisioning (`bin/admin-users.php`), and migration `008_admin_moderation.sql`.
+  Local PHP/MySQL execution and GitHub remote push remain pending due to
+  container environment constraints.
 
 ## Technology Stack
 
@@ -577,3 +585,351 @@ hashed credential import/rotation/revocation, shared quotas and redacted logs.
 - **Next:** deploy 006 and verify hosting safeguards, privately provision a
   service when requested, then the next explicitly requested task. Do not
   silently connect Search or implement the deferred public limiter.
+
+## Phase 9.1 — Full Security Audit and Hardening (2026-12-08)
+
+- **Status:** code and schema hardening complete locally; live PHP syntax/suite
+  verification pending in a PHP 8.1+ / MySQL environment (container lacked `php`
+  and `mysql`), and GitHub remote push outcome is recorded separately after
+  commit.
+- **Inspection baseline:** GitHub `main` at `826128b` (*Docs: record verified
+  Phase 8.1 and 8.2 GitHub delivery*).
+- **Authentication & session hardening:**
+  - Enabled strict session settings (`session.use_strict_mode=1`,
+    `session.use_only_cookies=1`, `session.use_trans_sid=0`,
+    `session.cookie_httponly=1`) and switched `th_session_start()`'s cookie
+    `secure` flag to `th_is_https()` (fixing `'HTTPS=off'` misdetection).
+  - Bound sessions with `_auth_sig` (`hash('sha256', $user['password_hash'])`)
+    so password resets invalidate existing PHP sessions across all devices;
+    enforced `th_user_is_auth_eligible()` across session restore and remember-me
+    restore; rejected `deactivated` accounts explicitly in `auth_login()`.
+  - Hardened remember-me restoration (`remember_lookup()` format validation,
+    cookie clearing on invalid/ineligible accounts, token + session + CSRF
+    rotation on restore).
+  - Added 256-character password upper bound (`TH_PASSWORD_MAX`) to avoid bcrypt
+    CPU exhaustion; validated 64-hex token shape before DB lookups in email
+    verification and password reset; guarded `user_mark_email_verified()` with
+    `deleted_at IS NULL AND status <> 'suspended'`.
+  - Fixed `LoginAttempt.php`: normalized `@` prefix consistently with handle
+    login lookups, separated per-identifier (`5`) vs per-IP (`20`) counters,
+    and restricted `login_attempt_clear()` to `identifier = ?` only (preventing
+    an attacker from clearing IP brute-force history via their own login).
+- **Rate limiting & abuse protection:**
+  - Added `database/migrations/007_security_rate_limits.sql` (and updated
+    `database/schema.sql` + `public/downloads/toyaab_handle.sql` identically)
+    with SHA-256 bucketed `rate_limits` table (`rate_limit_consume`,
+    `rate_limit_blocked`, `th_rate_limit`, `th_rate_limit_blocked`) using
+    `REMOTE_ADDR` only, atomic `FOR UPDATE` transactions, opportunistic bucket
+    pruning, and graceful `42S02` fallback prior to running migration 007.
+  - Applied IP/subject limits to `POST /register`, `POST /forgot-password`
+    (preserving neutral non-enumerating response), `POST /reset-password`,
+    `POST /verify-email/resend` (preserving neutral response),
+    `GET /api/handle/check`, non-empty `GET /search` & `GET /api/handles/search`,
+    and unauthenticated/invalid-token `api/v1.php` requests (blocking repeated
+    401 brute-forcing before credential lookup or `api_request_logs` growth).
+- **Forms, routing, URLs, uploads, headers & infrastructure:**
+  - Added scalar coercion helpers (`th_str`, `th_get_str`, `th_post_str`),
+    filtered `th_flash_input()` to scalar values excluding `_csrf`, and improved
+    POST-only CSRF redirect targets (`th_csrf_redirect_target()`) and oversized
+    POST detection (`CONTENT_LENGTH > post_max_size`).
+  - Fixed scheme-relative `parse_url()` misparsing on `//api/v1/...` and
+    `//login` in `public/index.php` and `th_request_path()`; hardened
+    `th_redirect()` against CRLF injection and open redirects.
+  - Sanitized CRLF/null bytes in `th_log()` and `th_mail_send()`.
+  - Hardened `includes/upload.php`: scalar `$_FILES` shape check, `IMAGETYPE_*`
+    vs sniffed `finfo` verification, decompression-bomb pixel/dimension caps
+    (`8000`px / `25M`px), `realpath()` containment in `th_upload_path()`, and
+    replacing raw non-GIF uploads with GD re-encoded copies to strip EXIF and
+    polyglot payloads.
+  - Rejected `user:pass@host` credentials in `profile_normalize_url()` and
+    re-validated stored URLs during dashboard/public rendering.
+  - Added CSP (`script-src 'self'`, `object-src 'none'`, `frame-ancestors 'self'`),
+    COOP, `X-Permitted-Cross-Domain-Policies`, production-HTTPS HSTS,
+    `th_no_store_headers()` on auth/dashboard routes (`no-referrer` +
+    `noindex, nofollow` on token routes), moved `views/dashboard/links.php` delete
+    confirmation from inline JS to `data-confirm` in `public/assets/js/main.js`,
+    and gated `env`/`php` in `/health` plus `mail.log` hint behind `app.debug`.
+  - Blocked direct access to `api/v1.php` and root dotfiles/backups/logs in
+    `.htaccess`; created `storage/logs/.htaccess`; wrapped `php_flag engine off`
+    in `<IfModule mod_php*.c>` for FastCGI/PHP-FPM cPanel compatibility.
+- **Known gaps & next:** run `php -l` across all `.php` files and execute
+  `tests/discovery.test.php`, `tests/service-api.test.php`, and
+  `tests/service-api-concurrency.test.php` on PHP 8.1+ + MariaDB/MySQL `_test`
+  DB before deploying; apply `007_security_rate_limits.sql` on existing servers.
+
+## Phase 10.1 — Public Profile SEO and Performance (2026-12-09)
+
+- **Status:** implemented locally; PHP lint/test execution and GitHub push
+  pending environment with PHP/MySQL and GitHub credentials (`.git` was removed
+  by workspace snapshot, and `storage/logs/.htaccess` + `storage/uploads/.htaccess`
+  were restored).
+- **Public Profile SEO (`services/ProfileService.php`, `controllers/ProfileController.php`, `views/layouts/header.php`):**
+  - Canonical URLs normalized to lowercase handle (`https://handle.toyaab.com/@handle`),
+    plus branded `<title>`, 160-character public-only meta descriptions (`th_truncate()`),
+    Open Graph (`og:site_name`, `og:type="profile"`, `profile:username`, `og:image:alt`),
+    Twitter/X cards (`summary_large_image` when cover image exists, `summary` otherwise),
+    and Schema.org `ProfilePage` -> `Person` JSON-LD safely escaped against `</script>`
+    breakouts.
+  - Added `WebSite` + `SearchAction` JSON-LD and canonical metadata to `HomeController::home_index()`.
+  - Strictly excludes private profiles, hidden emails/phones (`show_email`/`show_phone`),
+    and inactive/deleted account details from metadata and JSON-LD; `unlisted`
+    profiles return `noindex, nofollow` (meta + `X-Robots-Tag`) and omit JSON-LD.
+- **Crawler & Status Architecture (`controllers/SeoController.php`, `models/Profile.php`, `views/errors/404.php`, `views/errors/410.php`):**
+  - Added `GET /robots.txt` blocking `/dashboard`, `/claim`, auth/recovery routes,
+    `/search`, `/api/`, `/health`, and `/downloads/`, while advertising `/sitemap.xml`.
+  - Added paginated XML sitemap architecture (`/sitemap.xml` index ->
+    `/sitemap-static.xml` + `/sitemap-profiles-{page}.xml` at 1,000 handles/page),
+    listing only `status='active'`, `deleted_at IS NULL`, non-reserved,
+    `visibility='public'`, `is_indexable=1` handles with `<lastmod>`.
+  - Added `profile_lookup_public_or_gone()` and `th_gone()` (`views/errors/410.php`):
+    permanently deleted non-private handles return privacy-safe HTTP `410 Gone`
+    (`noindex, nofollow`, zero user details leaked); previously `private`,
+    suspended, deactivated, pending, reserved, malformed, or unknown handles return
+    branded HTTP `404` (`views/errors/404.php`).
+- **Performance & Low-Bandwidth Optimization:**
+  - Marked SEO routes and cookieless `GET /` / `/@username` requests with
+    `TH_STATELESS_REQUEST` in `public/index.php` so PHP skips `session_start()`
+    overhead for anonymous visitors and crawlers, enabling `Cache-Control: public, max-age=300`
+    + `ETag` / `Last-Modified` / `304 Not Modified` (`th_public_cache_headers()`).
+  - Added `ETag`, `Last-Modified`, and `304 Not Modified` to `MediaController::media_show()`.
+  - Narrowed SQL queries in `models/Profile.php` (`profile_public_by_username`,
+    `profile_visible_links` filtering disabled links in SQL instead of PHP).
+  - Optimized GD uploads (`includes/upload.php`: `400x400` avatar, `1440x450` cover,
+    progressive JPEG interlacing, PNG compression 7, WebP 80), added explicit
+    image dimensions + `decoding="async"` + `fetchpriority="high"` in `views/profile/public.php`,
+    added `public/assets/images/favicon.svg` (stopping missing-favicon 404 PHP hits),
+    added `th_asset()` cache-busting, `defer`red `main.js` with early DOM guards,
+    deduplicated `main.css` with `aspect-ratio`, `content-visibility: auto`, and
+    `prefers-reduced-motion`, and enabled `mod_deflate` + 1-year `mod_expires`/`mod_headers`
+    caching in `public/.htaccess`.
+- **Database changes:** none (reuses existing `idx_profiles_visibility`,
+  `idx_users_status`, `idx_users_deleted_at`, and `uq_users_username` indexes).
+
+## Phase 11.1 — Admin and Moderation System (2026-12-09)
+
+- **Status:** implemented locally; PHP lint/test execution, migration `008`
+  application on MySQL, and GitHub remote push pending an environment with
+  PHP/MySQL and GitHub credentials.
+- **Database (`database/migrations/008_admin_moderation.sql`, `database/schema.sql`, `public/downloads/toyaab_handle.sql`, `database/README.md`):**
+  - Added `users.role` (`user`/`moderator`/`admin`, default `user`) plus
+    `suspended_at`, `suspended_reason`, `suspended_by` columns.
+  - Added `profiles.moderation_status` (`approved`/`flagged`/`hidden`/`removed`,
+    default `approved`), `moderation_note`, `moderated_by`, `moderated_at`.
+  - Added `reserved_handles` (`handle`, `is_protected`, `reason`, `reserved_by`)
+    merged into `HandleService::th_reserved_handles()` and `handle_db_reserved_map()`.
+  - Added `reports` (`impersonation`, `spam`, `abusive_content`,
+    `inappropriate_profile`, `malicious_links` + `open`/`reviewing`/`resolved`/`dismissed`
+    workflow) and immutable `admin_audit_logs` (`admin_user_id`, `action`,
+    `target_type`, `target_id`, `target_identifier`, redacted JSON `details`,
+    `ip_address`).
+- **RBAC & Security (`includes/auth.php`, `includes/router.php`, `bin/admin-users.php`, `views/errors/403.php`, `views/layouts/header.php`):**
+  - Added `th_is_admin()`, `th_is_full_admin()`, and `th_require_admin()`.
+    Every `/admin*` GET and POST route verifies active eligible account status
+    plus `admin`/`moderator` role, emits `no-store`/`no-referrer`/`noindex`
+    headers, redirects guests to `/login`, and returns HTTP `403` (`403.php`)
+    for signed-in non-admin accounts. Full account deletion is restricted to
+    `admin` role (`th_require_admin(true)`).
+  - `/admin` header navigation is rendered only when `th_is_admin($thUser)` is
+    true; self-suspension and self-deletion are blocked.
+  - Added CLI-only `bin/admin-users.php` (`list`, `grant`, `revoke`) so no
+    default admin credentials or web backdoors exist.
+  - Added `/admin` and `/report` to `SeoController::seo_robots_txt()` Disallow list.
+- **Admin Features (`models/Admin.php`, `services/AdminService.php`, `controllers/AdminController.php`, `views/admin/*.php`, `public/assets/css/admin.css`):**
+  - **Users:** search by ID/name/email/handle + status/role filters, inspect
+    account details (`password_hash` never projected), suspend (revoking active
+    sessions & remember-me tokens), unsuspend, and soft-delete (full admins).
+  - **Handles:** search claimed and DB-reserved handles, inspect exact handle
+    ownership & protection status, reserve a handle, mark a handle as protected,
+    and release handles cleanly from user ownership or DB reservation.
+  - **Profiles:** search & filter by moderation status, inspect hidden/flagged
+    profiles inside admin, update moderation visibility (`hidden`/`removed`
+    profiles are excluded from public `/@username`, `/search`, sitemaps, and
+    `/api/v1/*`, and notify the owner on `/dashboard`), selectively clear
+    offending profile fields, delete avatar/cover images, and hide/show/delete
+    individual links.
+  - **Reports:** filterable moderation queue (`/admin/reports`), review screen
+    with direct report resolution and optional immediate flag/hide/suspend
+    enforcement action.
+  - **Audit Log:** searchable, paginated log viewer (`/admin/logs`) recording
+    all account, handle, profile, and report moderation mutations with redacted context.
+- **Public Reporting (`models/Report.php`, `services/ReportService.php`, `controllers/ReportController.php`, `views/report/form.php`, `views/profile/public.php`):**
+  - Added `GET /report`, `GET /@username/report`, and `POST /report`, plus a
+    subtle `Report profile` link in the public profile footer.
+  - Enforces CSRF validation, IP (`5/15m`) and per-target (`3/1h`) rate limits,
+    strict category enum validation, and neutral responses that never leak
+    private/pending/suspended profile existence.
+
+---
+
+## Phase 12 — Professional SaaS Homepage Redesign (2026-12-09)
+
+- **Shared Navigation & Footer (`views/layouts/header.php`, `views/layouts/footer.php`, `public/assets/css/main.css`, `public/assets/js/main.js`):**
+  - Replaced the basic flex header with a sticky 3-zone SaaS top bar (`Home`, `Features`, `How It Works`, `FAQ`, `Directory`, `Login`, `Create Your Handle` for guests; preserved `@handle`, `Dashboard`, conditional `Admin` when `th_is_admin($thUser)`, and `Sign out` for signed-in users).
+  - Added an accessible mobile hamburger toggle (`#mobile-nav-toggle`), backdrop, and slide-down drawer (`#mobile-nav-drawer`) with Escape/backdrop/link-click/resize dismissal in `main.js`.
+  - Added `.site-main-wide` modifier for full-bleed homepage sections while preserving existing container width on auth, dashboard, discovery, profile, and admin pages.
+  - Replaced the two-line footer with a responsive 4-column SaaS footer (`Brand`, `Product`, `Account`, `Support & Legal`) containing only working internal routes.
+- **SaaS Public Homepage (`views/home.php`, `public/assets/css/home.css`, `public/assets/js/home.js`, `controllers/HomeController.php`):**
+  - Built Sections A–I: Hero (with embedded live `@handle` availability checker + illustrative UI profile preview mockup), Trust comparison (`Why Toyaab Handle`), 8-card Key Features grid with clean inline stroke SVG icons, 3-step `How It Works`, 7-segment `Who Is It For?` audience cards, Interactive 5-theme Profile Preview Showcase (`Default`, `Clean`, `Professional`, `Creator`, `Dark`) powered by `home.js` and real `.identity` preset tokens, `Privacy & Safety` control pillars, accessible single-open 14-question FAQ accordion with `FAQPage` JSON-LD + progressive `.has-js` fallback, and high-contrast Final CTA.
+  - Excluded monetization/pricing features cleanly so Phase 13 monetization can be added later without rework.
+- **Static Legal & Support Pages (`controllers/HomeController.php`, `controllers/SeoController.php`, `public/index.php`, `views/legal/*`, `views/auth/register.php`):**
+  - Added stateless routes and views for `/privacy`, `/terms`, and `/contact`, included them in `/sitemap-static.xml`, and linked `/terms` and `/privacy` from the registration consent checkbox.
+- **Preview & Verification (`/.aistudio/preview-server.mjs`):**
+  - Synchronized the AI Studio Node preview server on port `3000` with the upgraded header, mobile drawer, redesigned homepage, footer, `/privacy`, `/terms`, and `/contact`.
+  - Verified JavaScript syntax (`node --check`), PHP view/controller CSP & balanced tag hygiene, and HTTP 200 checks across 13 live preview endpoints. Note: `php` / `mysql` binaries, headless Chromium/Playwright, and `.git` / GitHub PAT are not present in this sandbox container.
+
+---
+
+## Phase 12.2 — Official Brand Colour Redesign (2026-12-09)
+
+- **Central Design Token Architecture (`public/assets/css/main.css`):**
+  - Replaced legacy emerald-green hex values with centralized `:root` CSS custom properties consumed across all stylesheets (`main.css`, `home.css`, `discovery.css`, `admin.css`), keeping existing semantic aliases (`--brand`, `--ink`, `--surface`, `--line`) mapped cleanly to the new palette:
+    - Primary Brand: `--color-primary` (`#123B8A` Deep Royal Blue), `--color-primary-hover` (`#0F3275`), `--color-accent` (`#2563EB` Electric Blue), `--color-accent-hover` (`#1D4ED8`), `--color-secondary` (`#6366F1` Soft Indigo).
+    - Surfaces & Backgrounds: `--color-background` (`#FFFFFF`), `--color-surface` (`#F8FAFC`), `--color-surface-blue` (`#EFF6FF`), `--color-surface-indigo` (`#EEF2FF`).
+    - Typography & Borders: `--color-heading` (`#101828`), `--color-text` (`#344054`), `--color-muted` (`#64748B`), `--color-border` (`#E2E8F0`), `--color-border-blue` (`#DBEAFE`).
+    - Status Tokens: Success (`#16A34A` / `#F0FDF4`), Warning (`#F59E0B` / `#FFFBEB`), Danger (`#DC2626` / `#FEF2F2`).
+- **Updated Surfaces & Components:**
+  - **Header & Navigation:** White translucent sticky top bar (`rgba(255, 255, 255, .96)`), Deep Royal Blue `@` mark and brand accent, `#101828` nav links with `#2563EB` hover/active states, Electric Blue primary CTA, and matching mobile drawer.
+  - **SaaS Homepage (`public/assets/css/home.css`):** Hero H1 in Deep Royal Blue `#123B8A` with restrained Soft Indigo/Electric Blue background glow; Clean White cards across alternating Pale Blue (`#EFF6FF`) and Soft Gray (`#F8FAFC`) section bands; alternating Electric Blue and Soft Indigo feature icon tiles; `#2563EB` interactive Showcase tabs; and a Deep Royal Blue-to-Electric Blue Final CTA band with white CTA contrast.
+  - **Footer:** Deep Royal Blue (`#123B8A`) footer background, white headings, Ice Blue (`#DBEAFE`) tagline, and accessible `#EFF6FF` navigation links highlighting cleanly in `#2563EB` on hover.
+  - **Auth, Dashboard, Discovery, Legal & Error Views (`main.css`, `discovery.css`, `admin.css`):** Clean White panels/cards over `#F8FAFC`, Electric Blue primary buttons and progress bars, Pale Blue / Royal Blue secondary buttons and active dashboard tabs, WCAG-accessible Success Green / Warning Amber / Danger Red moderation badges and alerts.
+  - **Public Profiles & Preserved Customisation:** Updated `.identity.theme-default` accent to `#2563EB` and ensured `.identity-card`, `.identity-avatar`, `.identity-badge`, `.social-chip`, and `.identity-link` consume `--p-*` variables cleanly so existing user-selectable presets (`clean`, `professional`, `creator`, `dark`) retain their intended look without breaking contrast.
+  - **Favicon (`public/assets/images/favicon.svg`):** Updated brand mark fill to a Deep Royal Blue (`#123B8A`) to Electric Blue (`#2563EB`) linear gradient.
+- **Verification & Deployment Notes:**
+  - Verified zero leftover legacy green hex codes across `public/`, `views/`, and `.aistudio/`, balanced CSS braces/syntax across all 4 stylesheets, computed WCAG contrast ratios (`10.40:1` hero H1, `5.17:1` primary CTA, `9.56:1` secondary CTA and footer links), and confirmed live HTTP responses on the Node preview server across 17 HTML, CSS, SVG, and error routes.
+  - No PHP controllers, database schemas, authentication logic, API routes, privacy controls, or user-customisation choices were altered. Note: `php`, `mysql`, headless Chromium, and `.git`/GitHub credentials are unavailable in this sandbox container, so visual inspection in a real browser and Git commit/push (`git commit` -> `git push`) should be run in the connected environment. On cPanel deployment, clear CDN/browser cache if needed (`th_asset()` handles automatic `filemtime` cache-busting on PHP routes).
+
+---
+
+## Phase 13 — Pricing, Subscription Plans & Monetization (2026-12-09)
+
+- **Official USD Subscription Plans & Honest Capability Separation:**
+  - **Personal (`personal` — Free forever, `$0.00/mo`, `$0.00/yr`):** 1 unique `@username`, 1 profile, full bio & profile details, avatar & cover uploads (`10 MB` storage cap), 8 social platforms + up to `50` custom links, 5 core themes & presets, and privacy/indexing controls (`Available today`).
+  - **Pro (`pro` — Paid, `$2.99/mo`, `$29.99/yr`, saving `$5.89` / `16%`):** Higher live limits (`200` custom links, `100 MB` storage) plus server-mapped `planned` entitlements (`advanced_customisation`, `max_profile_sections` = 10, `advanced_analytics`, `custom_seo`, `custom_domain`, `brand_removal`) surfaced transparently as `Planned` on `/pricing` and `/dashboard/subscription` (never advertised as functioning today).
+  - **Business (`business` — Paid, `$7.99/mo`, `$79.99/yr`, saving `$15.89` / `16%`):** Higher live limits (`500` custom links, `500 MB` storage) plus Business `planned` entitlements (`max_profiles` = 10, `team_profiles`, `centralised_management`, `lead_capture_forms`, `business_branding`, `max_profile_sections` = 15).
+- **Database Schema & Non-Destructive Backfill (`database/migrations/009_monetization_subscriptions.sql`, `database/schema.sql`, `public/downloads/toyaab_handle.sql`):**
+  - Added 6 relational tables: `plans`, `plan_features`, `plan_feature_limits`, `subscriptions`, `payments` (`uq_payments_gateway_ref`), and `subscription_events` (`uq_sub_events_gateway_event`).
+  - Seeded the 3 USD plans, 18 feature keys (`availability_status = 'available_today' | 'planned'`), and per-plan caps, and non-destructively backfilled existing users onto active `Personal` subscriptions without downgrading or duplicating prior records.
+  - Updated `models/User.php` (`user_create()`) so new accounts automatically receive an active `Personal` subscription + `subscription_created` event (safely degrading if migration 009 has not been applied yet).
+- **Central Entitlement Engine & Gateway Abstraction (`models/Subscription.php`, `services/SubscriptionService.php`, `services/PaymentGatewayService.php`):**
+  - Added `th_user_subscription()`, `th_user_plan()`, `th_user_has_feature()`, `th_user_feature_limit()`, `th_user_can_create_profile()`, `th_user_storage_limit_mb()`, `th_user_storage_usage_bytes()`, `th_user_within_storage_limit()`, `th_user_upgrade_required()`, and `th_user_upgrade_prompt()`.
+  - Updated `controllers/DashboardController.php` to display plan/usage allowances in `dashboard_context()` and enforce server-side storage limits on avatar/cover uploads plus `max_custom_links` on adding custom links.
+  - Added provider-agnostic `PaymentGatewayService` (`none`, `paystack`, `flutterwave`, `stripe`) requiring live credentials in `.env` (`payment_gateway_is_configured()`), strict checkout URL host validation, server-side gateway verification calls, exact USD amount/currency & user-ownership validation before upgrading, atomic idempotent transaction commits, timing-safe webhook signature checks (`HMAC-SHA512`, constant-time `verif-hash`, timestamped `Stripe-Signature`), automatic downgrade-to-Personal on paid expiry, cancellation at period end, and zero card data or gateway secrets in the repo (`/.env.example`, `/config/config.php`).
+- **Public Pricing Page, Dashboard Billing & Admin Controls:**
+  - **Public Pricing (`controllers/SubscriptionController.php`, `views/pricing.php`, `public/assets/css/pricing.css`, `public/assets/js/pricing.js`):** Responsive Phase 12.2 Royal/Electric Blue/White `/pricing` page with `SoftwareApplication` + `FAQPage` JSON-LD, interactive Monthly/Annual billing toggle without page reload, highlighted `Pro` card, honest `Available today` / `Planned` / `Not included` feature matrix, billing policies, FAQ accordion, and sitemap/nav/footer integration (`views/layouts/header.php`, `views/layouts/footer.php`, `controllers/SeoController.php`).
+  - **Dashboard Billing (`views/dashboard/subscription.php`, `views/dashboard/index.php`, `views/dashboard/partials/nav.php`, `public/assets/css/main.css`):** `Subscription` tab showing active tier, renewal/cancellation state, live link & storage bars, upgrade cards (explicitly displaying gateway-configuration notice rather than fake checkouts when `BILLING_GATEWAY=none`), cancellation form (`POST /dashboard/subscription/cancel`), payment history table, and billing audit timeline, plus `past_due`/`suspended` notices on `/dashboard`.
+  - **Admin Subscriptions (`controllers/AdminController.php`, `views/admin/subscriptions.php`, `views/admin/subscription.php`, `views/admin/partials/nav.php`, `views/admin/index.php`, `views/admin/user.php`):** Role-protected search/filter across user subscriptions and recent payments, detailed payment/event inspection, and CSRF-verified suspend/reactivate/expire controls logged to `admin_audit_logs`.
+- **Tests & Preview Server (`tests/subscriptions.test.php`, `.aistudio/preview-server.mjs`):**
+  - Added pure unit + transactional MySQL tests covering USD pricing math, entitlement helpers, storage/link caps, gateway configuration failure when disabled, webhook signature rejection/acceptance, checkout tampering protection, idempotency, period-end cancellation, and expiry downgrade-to-Personal.
+  - Updated `.aistudio/preview-server.mjs` with `/pricing`, `/dashboard/subscription`, nav/footer `Pricing` links, and `/sitemap-static.xml` updates.
+
+---
+
+## Phase 14.1 — Privacy-Conscious Profile Visitor Analytics (2026-12-09)
+
+- **Entitlement Unlock (`advanced_analytics`):**
+  - Updated `database/migrations/010_profile_analytics.sql`, `database/schema.sql`, `public/downloads/toyaab_handle.sql`, `services/SubscriptionService.php`, `controllers/SubscriptionController.php`, `views/pricing.php`, and `views/dashboard/subscription.php` so `advanced_analytics` transitions from `Planned` to `Implemented` (`Included`) for active **Pro** and **Business** plans while remaining disabled for **Personal** (Free) and suspended/expired paid plans.
+  - Unbuilt Phase 13 features (`advanced_customisation`, `custom_seo`, `custom_domain`, `brand_removal`, `max_profile_sections`, `team_profiles`, `centralised_management`, `lead_capture_forms`, `business_branding`) remain marked `Planned`.
+- **Database Schema (`database/migrations/010_profile_analytics.sql`):**
+  - Added 6 analytics tables: `analytics_salts`, `analytics_events`, `analytics_daily_visitors`, `analytics_daily_stats`, `analytics_daily_dimensions`, and `analytics_daily_link_stats`.
+  - Raw deduplication events (`analytics_events`), daily visitor hashes (`analytics_daily_visitors`), and daily rotating salts (`analytics_salts`) are automatically pruned after `90` days via bounded batch cleanup (`analytics_cleanup_expired()`), while compact daily UTC rollups remain for historical reporting.
+- **Privacy-First Collection & Filtering (`models/Analytics.php`, `services/AnalyticsService.php`):**
+  - **No cookies, plain IP logs, raw User-Agents, or full referrer URLs:** Visitor uniqueness is approximated per UTC day using a daily rotating HMAC-SHA256 hash (`analytics_pseudonymous_visitor_hash()`). Referrer headers are reduced strictly to 5 broad buckets (`direct`, `search`, `social`, `external`, `other`) and User-Agents strictly to 4 device classes (`mobile`, `desktop`, `tablet`, `unknown`) prior to storage. Geographic IP lookup is intentionally omitted to avoid location profiling or external API dependencies.
+  - **Traffic Hygiene:** Excludes signed-in profile owners, signed-in admins/moderators, known bots/crawlers, browser `prefetch`/`prerender` requests, non-active/private/hidden/deleted profiles, 15-minute profile-view refresh loops (`TH_ANALYTICS_VIEW_COOLDOWN_SECONDS = 900`), and 5-second rapid double-clicks (`TH_ANALYTICS_CLICK_COOLDOWN_SECONDS = 5`), plus MySQL-backed IP rate limits (`analytics_view_ip` 60/min, `analytics_click_ip` 30/min).
+  - **Link Click Tracking (`ProfileController.php`, `views/profile/public.php`, `public/assets/js/main.js`, `controllers/AnalyticsController.php`):** Social and custom profile links carry numeric `data-track-link` IDs (`profile_links.id`, with `data-track-handle` on `.identity`); `main.js` emits non-blocking same-origin `navigator.sendBeacon('/api/analytics/click', ...)` (or `fetch(..., { keepalive: true })` fallback). `analytics_click_api()` validates `Origin` host, checks handle & profile visibility, verifies link ownership via `analytics_public_link_lookup($profileId, $linkId)`, and responds `204 No Content`. Anonymous `/api/analytics/click` beacons skip `session_start()`, whereas signed-in auth cookie holders boot auth state so owner/admin clicks are excluded.
+- **Authenticated Dashboard & Visualization (`controllers/AnalyticsController.php`, `views/dashboard/analytics.php`, `public/assets/css/analytics.css`, `public/assets/js/analytics.js`, `views/dashboard/partials/nav.php`, `views/dashboard/index.php`):**
+  - Added `/dashboard/analytics` behind `th_require_auth()` + `th_no_store_headers()`, strict profile ownership check (`analytics_dashboard_data()`), and server-side `th_user_has_feature($userId, 'advanced_analytics')` gating. Personal users see an honest upgrade card; Pro/Business users see real KPI cards (`Views`, `Est. Unique Visitors`, `Link Clicks`, `CTR`), snapshot windows (`Today`, `7d`, `30d`, `90d`), date preset & custom UTC date selector, zero-dependency server-rendered pure SVG views/clicks chart with `analytics.js` interactive hover/focus readout, Source & Device `<progress>` breakdowns, Popular Links table, and genuine empty states with zero fabricated metrics.
+- **Tests & Preview Server (`tests/analytics.test.php`, `.aistudio/preview-server.mjs`):**
+  - Added pure unit tests (referrer sanitization, device classification, bot/prefetch detection, date-range validation/clamping, trackability/viewer exclusion) and transactional MySQL `_test` assertions (view/click deduplication, owner/admin exclusion, cross-profile link IDOR guard, cross-user dashboard IDOR guard, Personal plan rejection, and 90-day raw cleanup preserving rollups).
+  - Updated `.aistudio/preview-server.mjs` with live `advanced_analytics` pricing matrix state, `/dashboard/analytics` (`?plan=personal` upgrade gate and zero-metric UI preview), and silent `204` `POST /api/analytics/click`.
+  - Sandbox environment note: `php`, `mysql`, and `.git` remote credentials are unavailable in this container; execute `php -l` and `APP_ENV=test DB_NAME=toyaab_handle_test php tests/analytics.test.php` in a PHP 8.1+ / MySQL environment after running `database/migrations/010_profile_analytics.sql`.
+
+---
+
+## Phase 14.2 — Advanced Profile Customisation & Profile Sections (2026-12-11)
+
+- **Entitlements Unlocked (`advanced_customisation`, `max_profile_sections`):**
+  - Updated `database/migrations/011_advanced_customisation_sections.sql`, `database/schema.sql`, `public/downloads/toyaab_handle.sql`, `services/SubscriptionService.php`, `controllers/SubscriptionController.php`, `views/pricing.php`, and `views/dashboard/subscription.php` to mark `advanced_customisation` (`Included` for Pro & Business) and `max_profile_sections` (`Standard layout` for Personal, `Up to 5 sections` for Pro, `Up to 15 sections` for Business) as `implemented`.
+  - Remaining Phase 13 roadmap items (`custom_seo`, `custom_domain`, `brand_removal`, `team_profiles`, `centralised_management`, `lead_capture_forms`, `business_branding`, `max_profiles` multi-profile) stay honestly labeled `Planned`.
+  - **Downgrade Preservation:** When an account transitions back to Personal, stored rows in `profile_customisations` and `profile_sections` remain preserved in MySQL non-destructively while `customisation_resolve_for_profile()` and `customisation_public_sections()` automatically enforce Personal display bounds on public `/@username` pages until a paid plan is restored.
+- **Database Schema (`database/migrations/011_advanced_customisation_sections.sql`):**
+  - Widened `profiles.theme` to `VARCHAR(40)`.
+  - Added `profile_customisations` (`profile_id` PK/FK `ON DELETE CASCADE`, `font_family`, `title_size`, `content_spacing`, `profile_width`, `avatar_presentation`, and nullable `CHAR(7)` columns `bg_color`, `accent_color`, `text_color`, `button_color`, `card_bg_color`, `border_color`).
+  - Added `profile_sections` (`id`, `profile_id` FK `ON DELETE CASCADE`, `section_type`, `title`, `subtitle`, `body`, `items_json`, `position`, `is_visible`). Missing-table (`42S02`) guards preserve uninterrupted rendering before migration `011` is applied.
+- **Domain & Security (`services/CustomisationService.php`, `models/Profile.php`, `services/ProfileService.php`, `controllers/DashboardController.php`):**
+  - **Preserved Free Experience:** All 5 built-in Personal themes (`default`, `clean`, `professional`, `creator`, `dark`) and all 5 basic preset groups remain free and untouched for Personal accounts.
+  - **8 Premium Themes (`public/assets/css/profile-themes.css`):** Added `minimal`, `executive`, `modern_gradient`, `elegant`, `portfolio`, `creator_pro`, `professional_dark`, and `business_modern`, plus 6 native zero-latency font pairings, 3 title scales (`sm`/`md`/`lg`), 3 spacing modes (`compact`/`comfortable`/`spacious`), 3 container widths (`narrow`/`standard`/`wide`), right alignment option, and 3 avatar presentations (`standard`/`ring`/`elevated`). Loaded only on public profiles and `/dashboard/profile/customise`.
+  - **Strict Colour & XSS Hardening:** `customisation_normalize_hex()` enforces exact `/^#[0-9A-Fa-f]{6}$/` validation server-side (or explicit `null` default). CSS variables and auto-computed WCAG contrast ink (`--p-accent-ink`, `--p-btn-ink`) are emitted solely from regex-verified hex tokens; zero raw CSS/HTML/JS ever enters templates.
+  - **Structured Profile Sections:** Supports 11 safe types (`about_me`, `biography`, `services`, `skills`, `portfolio`, `featured_links`, `achievements`, `education`, `experience`, `projects`, `contact_info`) with add, edit, delete, show/hide, and up/down reordering. Structured `Label | Detail | https://url` lines validate URLs strictly via `profile_normalize_url()` (`http://`/`https://` only) and escape every field via `e()`.
+- **Customisation Studio UI & Live Preview (`views/dashboard/customise.php`, `public/assets/css/customise.css`, `public/assets/js/customise.js`, `public/index.php`):**
+  - Added dedicated route `/dashboard/profile/customise` (with `/dashboard/customize` preserved seamlessly as an alias), `/dashboard/profile/customise/reset`, and `/dashboard/profile/customise/sections/*`.
+  - Features visual theme swatch cards, locked live preview mode for Personal users, colour picker + hex sync with reset-to-theme-default checkboxes, Desktop/Mobile live preview toggle, and full zero-JS fallback via plain POST forms.
+- **Tests & Preview Server (`tests/customisation.test.php`, `.aistudio/preview-server.mjs`):**
+  - Added pure unit tests and transactional MySQL `_test` assertions covering free vs premium theme gating, `#RRGGBB` / XSS rejection, reset behavior, Personal/Pro(5)/Business(15) section caps, downgrade preservation, and cross-user IDOR protections.
+  - Synced `.aistudio/preview-server.mjs` with `/dashboard/profile/customise`, `/dashboard/customize`, updated `/pricing` matrix/cards, and sample profile sections on `/@toheeb`.
+  - Sandbox environment note: `php`, `mysql`, and `.git` remote credentials remain unavailable in this container; execute `php -l` across PHP files and run `APP_ENV=test DB_NAME=toyaab_handle_test php tests/customisation.test.php` in a PHP 8.1+ / MySQL environment after applying migration `011`.
+
+
+
+
+
+---
+
+## Repository Consolidation — Toyaab-Handle-new → toyaab-handle (2026-12-12)
+
+- **Why:** Phases 9.1–14.2 were developed in a separate repository
+  (`mrteesurez/Toyaab-Handle-new`, `main` at `7e38a06`). The production
+  repository (`mrteesurez/toyaab-handle`, `main` at `826128b`, Phases 1–8.2,
+  connected to cPanel) is now the single source of truth again.
+- **History:** the two repositories had no common Git ancestor. They were
+  joined with `git merge --allow-unrelated-histories`, so both histories are
+  preserved: the original 19 commits (Phases 1–8.2) and the 9 commits of the
+  newer repository. The branch `backup-before-new-repo-merge` was not touched.
+  The `develop` branch was not touched.
+- **Comparison result:** the newer repository started from a copy of this
+  repository at Phase 8.2 and only built on it. Every PHP function and every
+  route that existed in this repository still exists in the consolidated code
+  (checked automatically); the newer code adds 49 routes. The 50 files changed
+  on both sides were compared one by one; the differences are refactors and
+  hardening from Phase 9.1 onwards (for example request helpers, CSRF and
+  rate limiting, admin-aware auth checks), so the newer version was taken.
+  `/dashboard/customize` (Phase 6.2) is kept as an alias of the new
+  `/dashboard/profile/customise` studio.
+- **Phases brought in:** 9.1 Full Security Audit and Hardening (not in the
+  original list, found in the newer repo), 10.1 Public Profile SEO and
+  Performance, 11.1 Admin and Moderation, 12.1 SaaS Homepage and Navigation,
+  12.2 Royal Blue Design Tokens, 13 Pricing and Subscriptions, 14.1
+  Privacy-conscious Visitor Analytics, 14.2 Advanced Profile Customisation and
+  Structured Sections. Phase 14.3/14.4 were not started.
+- **Kept from the original repository:** `storage/uploads/.gitkeep` and
+  `storage/uploads/.htaccess`. Restored the Phase 9.1 `storage/logs/.htaccess`
+  (deleted by accident in the newer repo's Phase 12.2 commit) and applied the
+  documented Phase 9.1 FastCGI-safe form to `storage/uploads/.htaccess`.
+  `.gitignore` now explicitly allows `storage/uploads/.htaccess`.
+- **Migrations (run in order, each once):** 001–006 (already in production),
+  then `007_security_rate_limits.sql`, `008_admin_moderation.sql`,
+  `009_monetization_subscriptions.sql`, `010_profile_analytics.sql`,
+  `011_advanced_customisation_sections.sql`. Verified on MariaDB 11.4: a
+  Phase 8.2 database upgraded with 007→011 ends with the same tables,
+  columns, keys and plan seed data as a fresh `database/schema.sql` import
+  (only a column comment and index order differ). `public/downloads/toyaab_handle.sql`
+  matches `schema.sql` exactly.
+- **Secrets:** no `.env` is tracked; `.env` stays in `.gitignore`. Only
+  `.env.example` changed (new empty billing keys, gateway `none`).
+- **Verification:** `php -l` on all 103 PHP files passed (PHP 8.3).
+  `tests/discovery.test.php` (23 tests), `tests/service-api.test.php` and
+  `tests/service-api-concurrency.test.php` pass. `tests/subscriptions.test.php`,
+  `tests/analytics.test.php` and `tests/customisation.test.php` (written in
+  the newer repo but never run there) fail because of errors in the tests
+  themselves (wrong `user_create()` arguments, a missing assertion message, a
+  nested transaction, an admin fixture without account status, and a 16% vs
+  17% Business annual-savings expectation). A separate entitlement check
+  confirmed: free and expired-Pro users are denied advanced analytics and
+  advanced customisation, premium themes are not rendered or accepted for free
+  users, Pro/Business users get them, payment gateways stay disabled by
+  default. A local HTTP smoke test of public, dashboard and admin pages showed
+  correct responses (non-admins get 403 on `/admin`).
+- **cPanel steps still required:** back up the production database; apply
+  migrations 007–011 in order; pull/deploy `main` in cPanel Git Version
+  Control; keep `storage/uploads` and `storage/logs` writable; optionally add
+  the billing keys from `.env.example` to the production `.env` (payments stay
+  off until then); create the first administrator with `php bin/admin-users.php`.

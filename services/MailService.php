@@ -14,8 +14,12 @@ declare(strict_types=1);
 
 function th_mail_send(string $to, string $subject, string $htmlBody, string $textBody = ''): bool
 {
-    $config = th_config('mail', []);
-    $from   = sprintf('%s <%s>', $config['from_name'] ?? 'Toyaab Handle', $config['from_address'] ?? 'no-reply@toyaab.com');
+    $config      = th_config('mail', []);
+    $to          = str_replace(["\r", "\n", "\0"], '', trim($to));
+    $subject     = str_replace(["\r", "\n", "\0"], '', trim($subject));
+    $fromName    = str_replace(["\r", "\n", "\0"], '', (string) ($config['from_name'] ?? 'Toyaab Handle'));
+    $fromAddress = str_replace(["\r", "\n", "\0"], '', (string) ($config['from_address'] ?? 'no-reply@toyaab.com'));
+    $from        = sprintf('%s <%s>', $fromName, $fromAddress);
 
     switch ($config['driver'] ?? 'log') {
         case 'mail':
@@ -46,6 +50,11 @@ function th_mail_log(string $to, string $subject, string $body): void
     $dir = th_config('paths.logs');
     if (!is_dir($dir)) {
         @mkdir($dir, 0775, true);
+    }
+
+    $htaccess = $dir . '/.htaccess';
+    if (is_dir($dir) && !is_file($htaccess)) {
+        @file_put_contents($htaccess, "Options -Indexes\n<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order allow,deny\n    Deny from all\n</IfModule>\n");
     }
 
     $entry = sprintf("[%s] TO: %s\nSUBJECT: %s\n%s\n%s\n", date('Y-m-d H:i:s'), $to, $subject, $body, str_repeat('-', 60));

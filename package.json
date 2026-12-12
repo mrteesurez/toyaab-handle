@@ -1,0 +1,10 @@
+{
+  "name": "toyaab-handle-preview",
+  "private": true,
+  "version": "1.0.0",
+  "description": "AI Studio local preview runner for Toyaab Handle (PHP/MySQL app).",
+  "scripts": {
+    "dev": "node .aistudio/preview-server.mjs",
+    "build": "node -e \"console.log('Toyaab Handle is a PHP/MySQL app; deploy root + public/ to cPanel.')\""
+  }
+}

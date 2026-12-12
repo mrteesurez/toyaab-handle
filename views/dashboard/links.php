@@ -147,8 +147,11 @@ $old = static function (string $field, string $fallback = ''): string {
                                 <span class="link-glyph" aria-hidden="true"><?= profile_link_glyph($link['icon'] ?? null) ?></span>
                                 <div class="link-text">
                                     <strong class="link-title"><?= e((string) $link['label']) ?></strong>
-                                    <a class="link-url" href="<?= e((string) $link['url']) ?>"
-                                       rel="noopener nofollow" target="_blank"><?= e((string) $link['url']) ?></a>
+                                    <?php $safeLinkUrl = profile_normalize_url((string) ($link['url'] ?? '')); ?>
+                                    <?php if ($safeLinkUrl !== null): ?>
+                                        <a class="link-url" href="<?= e($safeLinkUrl) ?>"
+                                           rel="noopener nofollow" target="_blank"><?= e($safeLinkUrl) ?></a>
+                                    <?php endif; ?>
                                     <?php if (!$isVisible): ?>
                                         <span class="link-tag">Hidden</span>
                                     <?php endif; ?>
@@ -179,7 +182,7 @@ $old = static function (string $field, string $fallback = ''): string {
                                 </form>
                                 <a class="btn" href="/dashboard/links?edit=<?= $id ?>">Edit</a>
                                 <form method="post" action="/dashboard/links/delete"
-                                      onsubmit="return confirm('Delete this link?');">
+                                      data-confirm="Delete this link?">
                                     <?= th_csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= $id ?>">
                                     <button class="btn btn-danger" type="submit">Delete</button>

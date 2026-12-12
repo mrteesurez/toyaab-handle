@@ -35,7 +35,7 @@
 
         <label class="checkbox">
             <input type="checkbox" name="terms" value="1" <?= th_old('terms') ? 'checked' : '' ?>>
-            <span>I accept the terms of use and privacy policy.</span>
+            <span>I accept the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
         </label>
         <?php if ($m = th_error('terms')): ?><p class="field-error"><?= e($m) ?></p><?php endif; ?>
 

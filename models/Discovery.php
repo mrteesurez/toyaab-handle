@@ -22,6 +22,7 @@ function discovery_public_rows(string $prefix, array $excludedHandles): array
            FROM users u
            JOIN profiles p ON p.user_id = u.id
           WHERE p.visibility = 'public'
+            AND p.moderation_status NOT IN ('hidden', 'removed')
             AND u.status = 'active'
             AND u.deleted_at IS NULL
             AND u.username LIKE ? ESCAPE '='" . $excludedSql . "

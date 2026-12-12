@@ -66,6 +66,31 @@ function user_create(string $name, string $email, string $username, string $pass
         $userId = (int) $pdo->lastInsertId();
         th_query('INSERT INTO profiles (user_id, display_name) VALUES (?, ?)', [$userId, $name]);
 
+        // Phase 13: assign Personal (Free) plan automatically, degrading cleanly if migration 009 has not run yet.
+        try {
+            $planRow = th_fetch("SELECT id FROM plans WHERE slug = 'personal' AND is_active = 1 LIMIT 1");
+            if ($planRow !== null) {
+                th_query(
+                    "INSERT IGNORE INTO subscriptions
+                        (user_id, plan_id, billing_interval, status, cancel_at_period_end, started_at, current_period_start, current_period_end)
+                     VALUES (?, ?, 'lifetime', 'active', 0, NOW(), NOW(), NULL)",
+                    [$userId, (int) $planRow['id']]
+                );
+                $subId = (int) $pdo->lastInsertId();
+                if ($subId > 0) {
+                    th_query(
+                        "INSERT INTO subscription_events (subscription_id, user_id, event_type, summary)
+                         VALUES (?, ?, 'subscription_created', 'Assigned Personal (Free) plan on account registration.')",
+                        [$subId, $userId]
+                    );
+                }
+            }
+        } catch (PDOException $subEx) {
+            if ((string) $subEx->getCode() !== '42S02') {
+                throw $subEx;
+            }
+        }
+
         $pdo->commit();
 
         return $userId;
@@ -81,7 +106,9 @@ function user_mark_email_verified(int $userId): void
         "UPDATE users
             SET email_verified_at = NOW(),
                 status = CASE WHEN status = 'pending' THEN 'active' ELSE status END
-          WHERE id = ?",
+          WHERE id = ?
+            AND deleted_at IS NULL
+            AND status <> 'suspended'",
         [$userId]
     );
 }

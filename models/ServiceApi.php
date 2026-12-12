@@ -54,5 +54,6 @@ function service_api_public_handle(string $username): ?array
         (u.email_verified_at IS NOT NULL) AS email_verified
         FROM users u JOIN profiles p ON p.user_id=u.id
         WHERE u.username=? AND u.status='active' AND u.deleted_at IS NULL
-        AND p.visibility='public' AND p.is_indexable=1 LIMIT 1", [$username]);
+        AND p.visibility='public' AND p.is_indexable=1
+        AND p.moderation_status NOT IN ('hidden', 'removed') LIMIT 1", [$username]);
 }

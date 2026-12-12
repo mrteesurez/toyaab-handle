@@ -14,7 +14,7 @@
     </form>
 
     <p class="muted">Already verified? <a href="/login">Sign in</a>.</p>
-    <?php if (th_config('mail.driver') === 'log'): ?>
+    <?php if (th_config('app.debug') && th_config('mail.driver') === 'log'): ?>
         <p class="hint">Development note: emails are written to <code>storage/logs/mail.log</code>.</p>
     <?php endif; ?>
 </section>

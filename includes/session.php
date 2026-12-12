@@ -11,7 +11,12 @@ function th_session_start(): void
         return;
     }
 
-    $secure = (($_SERVER['HTTPS'] ?? '') !== '') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    @ini_set('session.use_strict_mode', '1');
+    @ini_set('session.use_only_cookies', '1');
+    @ini_set('session.use_trans_sid', '0');
+    @ini_set('session.cookie_httponly', '1');
+
+    $secure = th_is_https();
 
     session_name((string) th_config('session.name', 'toyaab_handle_session'));
     session_set_cookie_params([

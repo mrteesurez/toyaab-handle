@@ -27,6 +27,7 @@ function auth_requires_database(): bool
 function auth_register_page(): void
 {
     th_require_guest();
+    th_no_store_headers();
 
     th_view('auth/register', [
         'title'       => 'Claim your handle - Toyaab Handle',
@@ -38,7 +39,14 @@ function auth_register_page(): void
 function auth_register_submit(): void
 {
     th_require_guest();
-    th_verify_csrf_or_fail();
+    th_verify_csrf_or_fail('/register');
+
+    $limit = th_rate_limit('auth_register', 10, 900);
+    if (!$limit['allowed']) {
+        th_flash_input($_POST);
+        th_flash('error', 'Too many registration attempts. Please wait a few minutes and try again.');
+        th_redirect('/register');
+    }
 
     if (auth_requires_database()) {
         th_flash_input($_POST);
@@ -60,7 +68,9 @@ function auth_register_submit(): void
     }
 
     $user = user_find((int) $result['user_id']);
-    auth_start_session_for($user);
+    if ($user !== null) {
+        auth_start_session_for($user);
+    }
     th_flash('success', 'Welcome to Toyaab Handle.');
     th_redirect('/dashboard');
 }
@@ -70,6 +80,7 @@ function auth_register_submit(): void
 function auth_login_page(): void
 {
     th_require_guest();
+    th_no_store_headers();
 
     th_view('auth/login', [
         'title'       => 'Sign in - Toyaab Handle',
@@ -81,15 +92,15 @@ function auth_login_page(): void
 function auth_login_submit(): void
 {
     th_require_guest();
-    th_verify_csrf_or_fail();
+    th_verify_csrf_or_fail('/login');
 
     if (auth_requires_database()) {
         th_redirect('/login');
     }
 
     $result = auth_login(
-        (string) ($_POST['identifier'] ?? ''),
-        (string) ($_POST['password'] ?? ''),
+        th_post_str('identifier'),
+        th_post_str('password'),
         !empty($_POST['remember'])
     );
 
@@ -108,7 +119,7 @@ function auth_login_submit(): void
 
 function auth_logout_submit(): void
 {
-    th_verify_csrf_or_fail();
+    th_verify_csrf_or_fail('/');
     auth_logout();
     th_redirect('/');
 }
@@ -118,6 +129,7 @@ function auth_logout_submit(): void
 function auth_forgot_page(): void
 {
     th_require_guest();
+    th_no_store_headers();
 
     th_view('auth/forgot-password', [
         'title'       => 'Forgot password - Toyaab Handle',
@@ -129,13 +141,17 @@ function auth_forgot_page(): void
 function auth_forgot_submit(): void
 {
     th_require_guest();
-    th_verify_csrf_or_fail();
+    th_verify_csrf_or_fail('/forgot-password');
 
-    if (!auth_requires_database()) {
-        auth_send_password_reset((string) ($_POST['email'] ?? ''));
+    $email = strtolower(th_clean(th_post_str('email')));
+    $ipOk  = th_rate_limit('auth_forgot_ip', 5, 900)['allowed'];
+    $toOk  = $email === '' || th_rate_limit('auth_forgot_email', 3, 900, $email)['allowed'];
+
+    if ($ipOk && $toOk && !auth_requires_database()) {
+        auth_send_password_reset($email);
     }
 
-    // Identical response whether or not the address exists (no enumeration).
+    // Identical response whether or not the address exists or is throttled (no enumeration).
     th_flash('success', 'If that email is registered, a reset link is on its way.');
     th_redirect('/forgot-password');
 }
@@ -143,11 +159,12 @@ function auth_forgot_submit(): void
 function auth_reset_page(): void
 {
     th_require_guest();
+    th_no_store_headers(true);
 
     th_view('auth/reset-password', [
         'title'       => 'Choose a new password - Toyaab Handle',
         'description' => 'Set a new password for your Toyaab Handle account.',
-        'token'       => th_clean($_GET['token'] ?? ''),
+        'token'       => th_clean(th_get_str('token')),
     ]);
     th_clear_old();
 }
@@ -155,9 +172,15 @@ function auth_reset_page(): void
 function auth_reset_submit(): void
 {
     th_require_guest();
-    th_verify_csrf_or_fail();
+    th_verify_csrf_or_fail('/forgot-password');
 
-    $token = th_clean($_POST['token'] ?? '');
+    $token = th_clean(th_post_str('token'));
+
+    $limit = th_rate_limit('auth_reset', 10, 900);
+    if (!$limit['allowed']) {
+        th_flash('error', 'Too many password reset attempts. Please wait a few minutes and try again.');
+        th_redirect('/reset-password?token=' . urlencode($token));
+    }
 
     if (auth_requires_database()) {
         th_redirect('/reset-password?token=' . urlencode($token));
@@ -165,8 +188,8 @@ function auth_reset_submit(): void
 
     $result = auth_reset_password(
         $token,
-        (string) ($_POST['password'] ?? ''),
-        (string) ($_POST['password_confirmation'] ?? '')
+        th_post_str('password'),
+        th_post_str('password_confirmation')
     );
 
     if (!$result['ok']) {
@@ -183,7 +206,8 @@ function auth_reset_submit(): void
 
 function auth_verify_page(): void
 {
-    $token = th_clean($_GET['token'] ?? '');
+    th_no_store_headers(true);
+    $token = th_clean(th_get_str('token'));
 
     if ($token !== '' && !auth_requires_database()) {
         $result = auth_verify_email($token);
@@ -201,10 +225,14 @@ function auth_verify_page(): void
 
 function auth_verify_resend(): void
 {
-    th_verify_csrf_or_fail();
+    th_verify_csrf_or_fail('/verify-email');
 
-    if (!auth_requires_database()) {
-        auth_resend_verification(strtolower(th_clean($_POST['email'] ?? '')));
+    $email = strtolower(th_clean(th_post_str('email')));
+    $ipOk  = th_rate_limit('auth_verify_ip', 5, 900)['allowed'];
+    $toOk  = $email === '' || th_rate_limit('auth_verify_email', 3, 900, $email)['allowed'];
+
+    if ($ipOk && $toOk && !auth_requires_database()) {
+        auth_resend_verification($email);
     }
 
     th_flash('success', 'If that account still needs verification, a new link has been sent.');

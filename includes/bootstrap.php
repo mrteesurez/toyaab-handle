@@ -24,7 +24,10 @@ th_register_error_handling((bool) th_config('app.debug'));
 require_once TH_ROOT . '/includes/security.php';
 require_once TH_ROOT . '/includes/session.php';
 require_once TH_ROOT . '/includes/database.php';
+require_once TH_ROOT . '/includes/ratelimit.php';
 require_once TH_ROOT . '/includes/router.php';
 require_once TH_ROOT . '/includes/view.php';
 
-th_session_start();
+if (!defined('TH_STATELESS_REQUEST') || !TH_STATELESS_REQUEST) {
+    th_session_start();
+}

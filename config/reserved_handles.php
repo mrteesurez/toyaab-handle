@@ -21,7 +21,7 @@ return [
     'forgot-password', 'handle', 'handles', 'health', 'help', 'home', 'index',
     'invite', 'jobs', 'legal', 'login', 'logout', 'me', 'new', 'news',
     'notifications', 'password', 'press', 'pricing', 'privacy', 'profile',
-    'profiles', 'register', 'reset', 'reset-password', 'search', 'security',
+    'profiles', 'register', 'report', 'reports', 'reset', 'reset-password', 'search', 'security',
     'settings', 'signin', 'signup', 'signout', 'status', 'support', 'terms',
     'upgrade', 'user', 'users', 'verify', 'verify-email',
 

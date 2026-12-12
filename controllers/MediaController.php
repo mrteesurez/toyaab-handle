@@ -1,10 +1,10 @@
 <?php
 /**
- * Serves uploaded images from storage/uploads.
+ * Serves uploaded images from storage/uploads with conditional HTTP caching.
  *
  * Uploads deliberately live OUTSIDE the public directory, so the web server can
  * never execute anything inside them. This controller streams them back with a
- * fixed image content type, a strict path whitelist and nosniff headers.
+ * fixed image content type, strict path whitelist, nosniff, ETag and 304 support.
  */
 
 declare(strict_types=1);
@@ -30,11 +30,30 @@ function media_show(string $folder, string $filename): void
         return;
     }
 
-    header('Content-Type: ' . $mime);
-    header('Content-Length: ' . (string) filesize($path));
-    header('Content-Disposition: inline; filename="' . $filename . '"');
+    $mtime = @filemtime($path) ?: time();
+    $size  = @filesize($path) ?: 0;
+    $etag  = '"' . substr(hash('sha256', $relative . ':' . $mtime . ':' . $size), 0, 24) . '"';
+
+    header_remove('Pragma');
+    header_remove('Expires');
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: public, max-age=31536000, immutable');
+    header('ETag: ' . $etag);
+    header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
+
+    $ifNoneMatch = trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+    $ifModSince  = trim((string) ($_SERVER['HTTP_IF_MODIFIED_SINCE'] ?? ''));
+    if (
+        ($ifNoneMatch !== '' && ($ifNoneMatch === $etag || $ifNoneMatch === 'W/' . $etag))
+        || ($ifModSince !== '' && ($ts = strtotime($ifModSince)) !== false && $ts >= $mtime)
+    ) {
+        http_response_code(304);
+        exit;
+    }
+
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . (string) $size);
+    header('Content-Disposition: inline; filename="' . $filename . '"');
 
     readfile($path);
     exit;

@@ -9,6 +9,7 @@ function discovery_response_status(array $response): int
     return match ($response['status']) {
         'invalid' => 422,
         'unavailable' => 503,
+        'rate_limited' => 429,
         default => 200,
     };
 }
@@ -18,13 +19,35 @@ function discovery_response_headers(): void
     header('Cache-Control: no-store, max-age=0');
     header('X-Robots-Tag: noindex, nofollow');
     header('Referrer-Policy: no-referrer');
-    // Rate limiting intentionally pending the owner's chosen approach.
+}
+
+function discovery_guard_rate_limit(mixed $rawQuery): ?array
+{
+    // Only throttle actual non-empty searches so opening /search stays instant.
+    if (!is_string($rawQuery) || trim($rawQuery) === '' || trim($rawQuery) === '@') {
+        return null;
+    }
+
+    $limit = th_rate_limit('discovery_search', 30, 60);
+    if ($limit['allowed']) {
+        return null;
+    }
+
+    header('Retry-After: ' . (string) $limit['retry_after']);
+
+    return [
+        'status'  => 'rate_limited',
+        'query'   => '',
+        'message' => 'Too many searches right now. Please wait a moment and try again.',
+        'results' => [],
+    ];
 }
 
 function discovery_page(): void
 {
     discovery_response_headers();
-    $response = discovery_search($_GET['q'] ?? '');
+    $rawQuery = $_GET['q'] ?? '';
+    $response = discovery_guard_rate_limit($rawQuery) ?? discovery_search($rawQuery);
     http_response_code(discovery_response_status($response));
     th_view('discovery/search', [
         'title' => 'Find a Handle - Toyaab Handle',
@@ -39,6 +62,7 @@ function discovery_page(): void
 function discovery_api(): void
 {
     discovery_response_headers();
-    $response = discovery_search($_GET['q'] ?? '');
+    $rawQuery = $_GET['q'] ?? '';
+    $response = discovery_guard_rate_limit($rawQuery) ?? discovery_search($rawQuery);
     th_json($response, discovery_response_status($response));
 }

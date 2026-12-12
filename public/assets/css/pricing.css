@@ -1,0 +1,587 @@
+/* Toyaab Handle - Pricing & Plans Page Stylesheet (Phase 13).
+   Follows Phase 12.2 Royal Blue / Electric Blue / Soft Indigo / Clean White design system.
+   All typography sizes, tabular numerals, and contrast comply with WCAG AA. */
+
+.pricing-container {
+    width: min(74rem, 100% - 2rem);
+    margin: 0 auto;
+}
+
+.pricing-band {
+    padding: clamp(3rem, 6vw, 4.75rem) 0;
+    background: var(--color-background);
+}
+
+.pricing-band-alt {
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.pricing-band-blue {
+    background: var(--color-surface-blue);
+    border-top: 1px solid var(--color-border-blue);
+    border-bottom: 1px solid var(--color-border-blue);
+}
+
+/* ------------------------------------------------------------------- Hero */
+.pricing-hero {
+    padding: clamp(2.5rem, 5.5vw, 4.25rem) 0 clamp(2rem, 4vw, 3rem);
+    background:
+        radial-gradient(54rem 28rem at 85% -8%, rgba(99, 102, 241, .09), transparent 60%),
+        radial-gradient(44rem 24rem at 15% 5%, rgba(37, 99, 235, .06), transparent 58%),
+        var(--color-background);
+    text-align: center;
+}
+
+.pricing-eyebrow {
+    margin: 0 0 .65rem;
+    font-size: .8rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--color-secondary);
+}
+
+.pricing-hero h1 {
+    margin: 0 auto .9rem;
+    max-width: 19ch;
+    font-size: clamp(2.05rem, 4.8vw, 3.25rem);
+    line-height: 1.09;
+    letter-spacing: -.028em;
+    color: var(--color-primary);
+}
+
+.pricing-hero-lead {
+    margin: 0 auto 1.75rem;
+    max-width: 40rem;
+    font-size: clamp(1rem, 1.6vw, 1.14rem);
+    color: var(--color-text);
+}
+
+/* ---------------------------------------------- Monthly / Annual Toggle */
+.billing-switch-wrap {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .55rem;
+}
+
+.billing-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: .28rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    gap: .25rem;
+}
+
+.billing-btn {
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: .94rem;
+    font-weight: 600;
+    padding: .55rem 1.05rem;
+    min-height: 44px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.billing-btn:hover {
+    color: var(--color-primary);
+}
+
+.billing-btn.is-active {
+    background: var(--color-background);
+    color: var(--color-primary);
+    box-shadow: 0 2px 8px rgba(16, 24, 40, .08);
+}
+
+.billing-savings-note {
+    margin: 0;
+    font-size: .88rem;
+    font-weight: 600;
+    color: var(--color-primary);
+}
+
+/* ----------------------------------------------------------- Plan Cards */
+.plans-section {
+    padding: 0 0 clamp(3rem, 6vw, 4.75rem);
+    background: var(--color-background);
+}
+
+.plans-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+    align-items: stretch;
+}
+
+@media (min-width: 60rem) {
+    .plans-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1.4rem;
+    }
+}
+
+.plan-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    padding: clamp(1.35rem, 3vw, 1.85rem);
+    box-shadow: 0 6px 20px rgba(16, 24, 40, .04);
+}
+
+.plan-card.is-recommended {
+    border: 2px solid var(--color-accent);
+    background: linear-gradient(180deg, rgba(239, 246, 255, .65) 0%, #FFFFFF 36%);
+    box-shadow: 0 16px 36px rgba(37, 99, 235, .10);
+}
+
+.plan-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .5rem;
+}
+
+.plan-card h2 {
+    margin: 0;
+    font-size: 1.38rem;
+    color: var(--color-heading);
+}
+
+.plan-tag {
+    display: inline-block;
+    padding: .22rem .65rem;
+    border-radius: 6px;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    background: var(--color-accent);
+    color: #FFFFFF;
+    white-space: nowrap;
+}
+
+.plan-audience {
+    margin: 0 0 .8rem;
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--color-primary);
+}
+
+.plan-desc {
+    margin: 0 0 1.25rem;
+    font-size: .94rem;
+    color: var(--color-text);
+    min-height: 2.8em;
+}
+
+.plan-price-block {
+    padding: 1rem 0;
+    margin-bottom: 1.15rem;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    font-variant-numeric: tabular-nums;
+}
+
+.plan-price-row {
+    display: flex;
+    align-items: baseline;
+    gap: .3rem;
+}
+
+.plan-price-amount {
+    font-size: clamp(2rem, 4vw, 2.45rem);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -.025em;
+    color: var(--color-heading);
+}
+
+.plan-price-cycle {
+    font-size: .95rem;
+    color: var(--color-muted);
+    font-weight: 500;
+}
+
+.plan-price-sub {
+    margin: .35rem 0 0;
+    font-size: .86rem;
+    color: var(--color-muted);
+    min-height: 1.25rem;
+}
+
+.plan-card .is-hidden {
+    display: none;
+}
+
+.plan-cta {
+    margin-bottom: 1.35rem;
+}
+
+.plan-cta .btn {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+    text-align: center;
+}
+
+.plan-cta-current {
+    display: block;
+    width: 100%;
+    padding: .72rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-blue);
+    background: var(--color-surface-blue);
+    color: var(--color-primary);
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+}
+
+.plan-features-label {
+    margin: 0 0 .65rem;
+    font-size: .82rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+
+.plan-features {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: .55rem;
+}
+
+.plan-features li {
+    display: flex;
+    align-items: flex-start;
+    gap: .55rem;
+    font-size: .92rem;
+    color: var(--color-text);
+}
+
+.plan-feature-icon {
+    flex: 0 0 auto;
+    width: 1.2rem;
+    text-align: center;
+    font-weight: 700;
+    color: var(--color-accent);
+}
+
+.plan-feature-icon.is-planned {
+    color: var(--color-secondary);
+}
+
+.plan-feature-note {
+    color: var(--color-muted);
+    font-size: .84rem;
+}
+
+/* ----------------------------------------------------- Comparison Matrix */
+.pricing-section-head {
+    max-width: 44rem;
+    margin-bottom: 1.75rem;
+}
+
+.pricing-section-head h2 {
+    margin: 0 0 .55rem;
+    font-size: clamp(1.55rem, 3.2vw, 2.15rem);
+    line-height: 1.15;
+    letter-spacing: -.02em;
+    color: var(--color-heading);
+}
+
+.pricing-section-head p {
+    margin: 0;
+    color: var(--color-text);
+}
+
+.matrix-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem 1.5rem;
+    margin: 0 0 1rem;
+    font-size: .88rem;
+    color: var(--color-text);
+}
+
+.matrix-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    font-weight: 600;
+}
+
+.pricing-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(16, 24, 40, .04);
+}
+
+.pricing-matrix {
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.pricing-matrix th,
+.pricing-matrix td {
+    padding: .85rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: top;
+}
+
+.pricing-matrix thead th {
+    background: var(--color-surface-blue);
+    color: var(--color-heading);
+    font-size: .95rem;
+    font-weight: 700;
+    border-bottom: 1px solid var(--color-border-blue);
+}
+
+.pricing-matrix tbody tr:last-child th,
+.pricing-matrix tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.pricing-matrix tbody th {
+    font-weight: 600;
+    color: var(--color-heading);
+    width: 40%;
+}
+
+.matrix-feature-desc {
+    display: block;
+    font-weight: 400;
+    font-size: .84rem;
+    color: var(--color-muted);
+    margin-top: .15rem;
+}
+
+.matrix-status-live {
+    color: var(--color-success-ink);
+    font-weight: 600;
+    font-size: .9rem;
+}
+
+.matrix-status-planned {
+    color: var(--color-primary);
+    font-weight: 600;
+    font-size: .9rem;
+}
+
+.matrix-status-off {
+    color: var(--color-muted);
+    font-size: .9rem;
+}
+
+/* ----------------------------------------------------- Billing Principles */
+.policy-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+
+@media (min-width: 48rem) {
+    .policy-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.policy-card {
+    background: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: 15px;
+    padding: 1.35rem;
+}
+
+.policy-card h3 {
+    margin: 0 0 .45rem;
+    font-size: 1.05rem;
+    color: var(--color-heading);
+}
+
+.policy-card p {
+    margin: 0;
+    font-size: .94rem;
+    color: var(--color-text);
+}
+
+/* --------------------------------------------------------------- Pricing FAQ */
+.pricing-faq-head {
+    text-align: center;
+    margin-inline: auto;
+}
+
+.faq-list {
+    max-width: 52rem;
+    margin: 0 auto;
+    display: grid;
+    gap: .75rem;
+}
+
+.faq-item {
+    background: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.faq-item.is-open {
+    border-color: var(--color-border-blue);
+    box-shadow: 0 8px 24px rgba(18, 59, 138, .06);
+}
+
+.faq-question { margin: 0; }
+
+.faq-trigger {
+    width: 100%;
+    min-height: 54px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border: 0;
+    background: transparent;
+    color: var(--color-heading);
+    font: inherit;
+    font-weight: 600;
+    font-size: 1rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.faq-trigger:hover { background: var(--color-surface); }
+
+.faq-chevron {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    color: var(--color-accent);
+}
+
+.faq-chevron::before,
+.faq-chevron::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 12px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transform: translate(-50%, -50%);
+    transition: transform .18s ease, opacity .18s ease;
+}
+
+.faq-chevron::after { transform: translate(-50%, -50%) rotate(90deg); }
+.faq-trigger[aria-expanded="true"] .faq-chevron::after {
+    transform: translate(-50%, -50%) rotate(0deg);
+    opacity: 0;
+}
+
+.has-js .faq-panel[hidden] { display: none; }
+
+.faq-answer {
+    padding: 0 1.25rem 1.15rem;
+    color: var(--color-text);
+    font-size: .95rem;
+    line-height: 1.65;
+}
+
+.faq-answer p { margin: 0; }
+
+/* ---------------------------------------------------------------- Final CTA */
+.pricing-cta-band {
+    background: linear-gradient(135deg, var(--color-primary-hover) 0%, var(--color-primary) 55%, var(--color-accent) 100%);
+    color: #FFFFFF;
+    padding: clamp(3rem, 6vw, 4.75rem) 0;
+    text-align: center;
+}
+
+.pricing-cta-inner {
+    max-width: 42rem;
+}
+
+.pricing-cta-inner h2 {
+    margin: 0 0 .75rem;
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    line-height: 1.14;
+    color: #FFFFFF;
+}
+
+.pricing-cta-inner p {
+    margin: 0 auto 1.65rem;
+    max-width: 34rem;
+    color: var(--color-surface-blue);
+    font-size: clamp(.98rem, 1.5vw, 1.1rem);
+}
+
+.pricing-cta-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: .85rem 1.25rem;
+}
+
+.btn-cta-light {
+    min-height: 48px;
+    padding: .78rem 1.45rem;
+    background: #FFFFFF;
+    border-color: #FFFFFF;
+    color: var(--color-primary);
+    font-weight: 700;
+}
+
+.btn-cta-light:hover {
+    background: var(--color-surface-blue);
+    border-color: var(--color-surface-blue);
+    color: var(--color-primary-hover);
+}
+
+.pricing-cta-link {
+    color: var(--color-surface-blue);
+    font-weight: 600;
+    text-decoration: none;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.pricing-cta-link:hover,
+.pricing-cta-link:focus-visible {
+    color: #FFFFFF;
+    text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .billing-btn,
+    .faq-item,
+    .faq-chevron::before,
+    .faq-chevron::after {
+        transition: none;
+    }
+}
